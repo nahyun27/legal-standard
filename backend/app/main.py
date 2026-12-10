@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import admin, auth, cases, drafts
+from app.api import admin, auth, cases, drafts, exemplars
 from app.core.config import settings
 
 app = FastAPI(title=settings.PROJECT_NAME)
@@ -18,6 +18,7 @@ app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(cases.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
 app.include_router(drafts.router, prefix=settings.API_V1_PREFIX)
+app.include_router(exemplars.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/health", tags=["health"])

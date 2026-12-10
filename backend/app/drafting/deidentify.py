@@ -1,0 +1,307 @@
+"""예시 서면 비식별화 — RAG 참고 자료로 넣기 전에 개인을 알아볼 수 있는 정보를 지운다.
+
+흐름(원본은 어디에도 저장하지 않는다):
+1) extract_text: 올린 파일에서 글자만 뽑는다(메모리 안에서만).
+2) regex_pass: 형식이 정해진 정보(주민번호·전화·계좌·이메일·사건번호·차량번호·주소·회사명)와
+   역할이 붙은 이름(원고 홍길동, 소외 김철수 …)을 자리표시로 바꾼다. 같은 이름은 문서 전체에서 같은 표시로.
+3) ai_pass(선택): 1)을 거친 글만 법인 AWS 의 모델에 보내 남은 이름·장소 등을 지운다.
+4) leftovers: 저장 직전에 다시 검사 — 형식이 정해진 정보가 남아 있으면 저장을 막고, 이름으로 의심되는 낱말은 경고한다.
+
+본문은 로그·감사 기록·예외 메시지에 남기지 않는다.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+import zipfile
+from dataclasses import dataclass, field
+from html import unescape
+
+MAX_CHARS = 60_000
+
+
+class ExtractError(ValueError):
+    pass
+
+
+# ---------- 1) 글자 뽑기 ---------------------------------------------------------
+
+
+def _xml_text(xml: str, para_tag: str, text_tag: str) -> str:
+    paras = re.split(rf"</{para_tag}>", xml)
+    out = []
+    for p in paras:
+        parts = re.findall(rf"<{text_tag}(?:\s[^>]*)?>([^<]*)</{text_tag}>", p)
+        out.append(unescape("".join(parts)))
+    return "\n".join(out)
+
+
+def extract_text(filename: str, data: bytes) -> str:
+    name = (filename or "").lower()
+    try:
+        if name.endswith(".txt"):
+            for enc in ("utf-8-sig", "cp949"):
+                try:
+                    return data.decode(enc)
+                except UnicodeDecodeError:
+                    continue
+            raise ExtractError("글자 인코딩을 읽을 수 없습니다. UTF-8 로 저장해 주세요.")
+        if name.endswith(".docx"):
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                return _xml_text(z.read("word/document.xml").decode("utf-8"), "w:p", "w:t")
+        if name.endswith(".hwpx"):
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                secs = sorted(n for n in z.namelist() if re.match(r"Contents/section\d+\.xml$", n))
+                return "\n".join(_xml_text(z.read(n).decode("utf-8"), "hp:p", "hp:t") for n in secs)
+        if name.endswith(".pdf"):
+            from pypdf import PdfReader
+
+            reader = PdfReader(io.BytesIO(data))
+            text = "\n".join((p.extract_text() or "") for p in reader.pages)
+            if len(text.strip()) < 50:
+                raise ExtractError("PDF 에서 글자를 찾지 못했습니다. 스캔본이면 HWPX·DOCX 로 올려 주세요.")
+            return text
+        if name.endswith(".hwp"):
+            raise ExtractError("HWP 는 한글에서 '다른 이름으로 저장 → HWPX' 로 바꿔 올려 주세요.")
+    except ExtractError:
+        raise
+    except Exception:
+        raise ExtractError("파일을 읽지 못했습니다. 손상되지 않은 HWPX·DOCX·PDF·TXT 파일인지 확인해 주세요.") from None
+    raise ExtractError("HWPX·DOCX·PDF·TXT 파일만 올릴 수 있습니다.")
+
+
+def normalize(text: str) -> str:
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace(" ", " ")
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+# ---------- 2) 정규식 비식별화 -----------------------------------------------------
+
+# 형식이 정해진 정보. 순서가 중요하다(주민번호 → 사업자번호 → 카드 → 전화 → 계좌).
+STRUCTURED: list[tuple[str, str, re.Pattern]] = [
+    ("email", "[이메일]", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
+    ("rrn", "[주민등록번호]", re.compile(r"(?<!\d)\d{6}\s*-\s*[1-8*][\d*]{6}(?![\d*])")),
+    ("brn", "[사업자등록번호]", re.compile(r"(?<!\d)\d{3}-\d{2}-\d{5}(?!\d)")),
+    ("card", "[카드번호]", re.compile(r"(?<!\d)\d{4}[- ]\d{4}[- ]\d{4}[- ]\d{4}(?!\d)")),
+    ("phone", "[전화번호]", re.compile(r"(?<![\d-])(?:0\d{1,2}|1[5-9]\d{2})[-.) ]?\d{3,4}[-. ]\d{4}(?![\d-])|(?<!\d)01[016789]\d{7,8}(?!\d)")),
+    ("account", "[계좌번호]", re.compile(r"(?<![\d-])\d{2,6}-\d{2,6}-\d{2,8}(?:-\d{1,3})?(?![\d-])")),
+    ("case_no", "[사건번호]", re.compile(r"(?<!\d)(?:19|20)\d{2}\s?[가-힣]{1,4}\s?\d{2,7}(?!\d)")),
+]
+# 차량번호는 주소(101동 1203호)를 먼저 지운 뒤에 찾는다. 번호판에 쓰는 글자만.
+PLATE = re.compile(r"(?<!\d)\d{2,3}\s?[가나다라마거너더러머버서어저고노도로모보소오조구누두루무부수우주아바사자배하허호]\s?\d{4}(?!\d)")
+
+_REGION = r"(?<![가-힣])(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|충청북|충청남|전라북|전라남|경상북|경상남)(?:특별시|광역시|특별자치시|특별자치도|도|시)?"
+_ADMIN = r"[가-힣0-9]{1,10}(?:시|군|구|읍|면|동|리|가)"
+_ROAD = r"(?![가-힣]*으로(?:\s|$))[가-힣0-9]{1,12}(?:대로|로|길)"
+_NUM_TAIL = r"(?!\s*[\d,.]*\s*(?:원|만|천|억|일|년|월|개|회|%|차|명|번째|시간|분|세|살|장|부|통))"
+_BUILDING = r"(?:\s*,?\s*(?:\(?[가-힣A-Za-z0-9]*(?:아파트|빌라|오피스텔|맨션|타워|빌딩|하이츠|캐슬|자이|푸르지오|래미안)\)?))?(?:\s*,?\s*제?\s*\d+동)?(?:\s*제?\s*\d+층)?(?:\s*제?\s*\d+호)?"
+# 시·도로 시작하는 주소(서울특별시 강남구 테헤란로 123, 경기도 성남시 분당구 정자동 1-2)
+ADDRESS = re.compile(
+    rf"{_REGION}(?:\s+(?:{_ROAD}|{_ADMIN})){{1,4}}(?:\s*\d+(?:-\d+)?(?:번길\s*\d+(?:-\d+)?)?(?:번지)?)?{_BUILDING}"
+)
+# 시·도 없이 도로명 + 번호(테헤란로 123, 정자일로 45번길 6)
+ROAD_ADDR = re.compile(rf"(?<![가-힣]){_ROAD}\s*\d+(?:-\d+)?(?:번길\s*\d+(?:-\d+)?)?{_NUM_TAIL}{_BUILDING}")
+UNIT = re.compile(r"(?<![\d가-힣])제?\s?\d{1,4}동\s?제?\s?\d{1,5}호")
+
+COMPANY_PRE = re.compile(r"(?:주식회사|유한회사|합자회사|합명회사|\(주\)|㈜|\(유\))\s?[가-힣A-Za-z0-9&]{2,20}?(?=$|[\s,.)]|의|은|는|이|가|을|를|에|과|와|로|으로|측)")
+COMPANY_POST = re.compile(r"(?<![가-힣A-Za-z0-9&])[가-힣A-Za-z0-9&]{2,20}(?<![는은이가를을의에도와과])\s?(?:주식회사|\(주\)|㈜)")
+
+ROLES = (
+    "원고|피고|채권자|채무자|고소인|피고소인|고발인|피고발인|신청인|피신청인|청구인|피청구인|항고인|상대방|"
+    "임대인|임차인|대주|차주|대여인|차용인|매도인|매수인|발신인|수신인|성명|이름|대표이사|대표자|대표|"
+    "피해자|가해자|피의자|피고인|증인|참고인|소외|망|배우자|남편|아내|처|부친|모친|아버지|어머니|아들|딸|사건본인|미성년자|"
+    "담당자|직원|사장|팀장|과장|대리|부장|이사|실장"
+)
+NAME = r"[가-힣]{2,4}?"  # 짧은 쪽부터 — "이영희의"에서 조사를 이름으로 먹지 않게
+# 이름 뒤에 올 수 있는 것: 공백·문장부호·조사·호칭
+_AFTER = r"(?=$|[\s,.)\]（(:;·」』\"']|씨|님|은|는|이|가|을|를|의|에게|에|과|와|도|로|으로|께|측)"
+ROLE_NAME = re.compile(rf"(?<![가-힣])(?:{ROLES})\s*(?:\d\s*)?[:：]?\s*({NAME}){_AFTER}")
+# "홍길동(800101-…)", "홍길동 씨"
+NAME_PAREN = re.compile(rf"(?<![가-힣])({NAME})\s*\((?:\[주민등록번호\]|\d{{6}}|[가-힣]*생)")
+NAME_SSI = re.compile(rf"(?<![가-힣])({NAME})\s?씨(?![가-힣])")
+
+# 이름처럼 잡혀도 이름이 아닌 흔한 낱말
+NOT_NAME = set(
+    "주장 대리인 소송대리인 본인 측 회사 법인 등 사이 사이에 명의 소유 소유자 주소 주소지 이유 사실 진술 "
+    "청구 청구인 답변 의견 변경 확인 제출 사건 내용 일체 전부 일부 각자 공동 연대 모두 자신 당사자 다른 "
+    "이에 대하여 대한 관한 사이의 상호 앞 귀하 귀중 날인 서명 인 이하 위 아래 동 동인 그 이 저 각 "
+    "주식회사 유한회사 대표이사 대표 원고 피고 채권자 채무자 신청인 피신청인 고소인 피고소인 상대방 "
+    "피해자 피의자 피고인 증인 부동산 계약 금원 금액 차용 대여 변제 이행 지급 반환 소송 재판 법원 검찰 경찰".split()
+)
+SURNAMES = set(
+    "김 이 박 최 정 강 조 윤 장 임 한 오 서 신 권 황 안 송 류 유 전 홍 고 문 양 손 배 백 허 남 심 노 하 곽 성 차 주 우 구 민 진 "
+    "지 엄 채 원 천 방 공 현 함 변 염 여 추 도 소 석 선 설 마 길 연 위 표 명 기 반 라 왕 금 옥 육 인 맹 제 모 탁 국 어 은 편 용 예 경 봉 사 부 황보 남궁 제갈 선우 독고".split()
+)
+PSEUDO = ["갑", "을", "병", "정", "무", "기", "경", "신", "임", "계"]
+
+
+@dataclass
+class Report:
+    counts: dict[str, int] = field(default_factory=dict)
+    names: int = 0
+    companies: int = 0
+    suspects: list[str] = field(default_factory=list)
+    blocking: list[str] = field(default_factory=list)
+    ai_used: bool = False
+
+    def add(self, kind: str, n: int) -> None:
+        if n:
+            self.counts[kind] = self.counts.get(kind, 0) + n
+
+    def as_dict(self) -> dict:
+        return {"counts": self.counts, "names": self.names, "companies": self.companies,
+                "suspects": self.suspects, "blocking": self.blocking, "ai_used": self.ai_used}
+
+
+_ROLE_WORDS = set(ROLES.split("|"))
+
+
+def _is_name(token: str) -> bool:
+    if token in NOT_NAME or token in _ROLE_WORDS or len(token) < 2:
+        return False
+    return token[:1] in SURNAMES or token[:2] in SURNAMES
+
+
+_PRECEDENT = re.compile(r"(?:대법원|대법|헌법재판소|헌재|전원합의체)[^\n]{0,30}$")
+
+
+def _mask_case_numbers(text: str, label: str, pat: re.Pattern) -> tuple[str, int]:
+    """대법원·헌법재판소 판례 번호는 공개 정보라 남기고, 나머지(이 사건·하급심 번호)만 지운다."""
+    n = 0
+
+    def _sub(m: re.Match) -> str:
+        nonlocal n
+        if _PRECEDENT.search(text[max(0, m.start() - 40):m.start()]):
+            return m.group(0)
+        n += 1
+        return label
+
+    return pat.sub(_sub, text), n
+
+
+def regex_pass(text: str) -> tuple[str, Report]:
+    rep = Report()
+    text = normalize(text)[:MAX_CHARS]
+
+    for kind, label, pat in STRUCTURED:
+        if kind == "case_no":
+            text, n = _mask_case_numbers(text, label, pat)
+        else:
+            text, n = pat.subn(label, text)
+        rep.add(kind, n)
+    text, n = ADDRESS.subn("[주소]", text)
+    rep.add("address", n)
+    text, n = ROAD_ADDR.subn("[주소]", text)
+    rep.add("address", n)
+    text, n = UNIT.subn("[동호수]", text)
+    rep.add("address", n)
+    text, n = PLATE.subn("[차량번호]", text)
+    rep.add("plate", n)
+
+    # 회사명: 같은 회사는 같은 표시로
+    companies: dict[str, str] = {}
+
+    def _co(m: re.Match) -> str:
+        key = re.sub(r"\s|주식회사|유한회사|합자회사|합명회사|\(주\)|㈜|\(유\)", "", m.group(0))
+        if key not in companies:
+            companies[key] = f"[회사{len(companies) + 1}]"
+        return companies[key]
+
+    text = COMPANY_PRE.sub(_co, text)
+    text = COMPANY_POST.sub(_co, text)
+    rep.companies = len(companies)
+
+    # 이름: 역할 표시가 붙은 이름을 먼저 모으고, 문서 전체에서 같은 이름을 모두 바꾼다
+    found: list[str] = []
+    for pat in (ROLE_NAME, NAME_PAREN, NAME_SSI):
+        for m in pat.finditer(text):
+            tok = m.group(1)
+            if _is_name(tok) and tok not in found:
+                found.append(tok)
+    # 긴 이름부터 바꿔야 "김철수"가 "김철"보다 먼저 처리된다
+    # 이미 글에 있는 가명(예: AI 결과를 다시 검사할 때)은 건너뛴다
+    free = [f"[{p}]" for p in PSEUDO if f"[{p}]" not in text] + [f"[인물{i}]" for i in range(1, 100) if f"[인물{i}]" not in text]
+    mapping = {name: free[i] for i, name in enumerate(found)}
+    for name in sorted(mapping, key=len, reverse=True):
+        text = re.sub(rf"(?<![가-힣]){re.escape(name)}", mapping[name], text)
+    rep.names = len(mapping)
+
+    check(text, rep)
+    return text, rep
+
+
+# ---------- 4) 남은 것 검사 ---------------------------------------------------------
+
+# 저장을 막는 것: 형식이 정해진 정보가 하나라도 남아 있으면
+BLOCKING = [(k, p) for k, _, p in STRUCTURED if k in ("rrn", "phone", "email", "card", "account", "brn")]
+# 경고만: 성씨로 시작하는 2~3글자 + 조사·호칭 (오탐이 많아 사람이 본다)
+SUSPECT = re.compile(rf"(?<![가-힣\[])([가-힣]{{2,3}})(?=씨|님|에게|은\s|는\s|이가|이는|이를|와\s|과\s)")
+MASKED_NAME = re.compile(r"(?<![가-힣])([가-힣])(?:[OoＯ○◯0*]{1,2}|모)(?![가-힣])")
+
+
+def check(text: str, rep: Report | None = None) -> Report:
+    rep = rep or Report()
+    rep.blocking = sorted({k for k, p in BLOCKING if p.search(text)})
+    sus: list[str] = []
+    for m in SUSPECT.finditer(text):
+        tok = m.group(1)
+        if _is_name(tok) and tok not in sus and tok not in NOT_NAME:
+            sus.append(tok)
+    rep.suspects = sus[:30]
+    return rep
+
+
+# ---------- 3) AI 비식별화 ---------------------------------------------------------
+
+AI_SYSTEM = """당신은 한국 법률 서면의 개인정보를 지우는 편집자입니다. 입력은 이미 1차로 일부 정보가 [자리표시]로 바뀐 서면의 일부입니다.
+
+해야 할 일:
+- 남아 있는 사람 이름, 별명·아이디, 회사·상호·학교·직장 이름, 구체적 장소(가게·건물·아파트 이름 등), 주소, 생년월일, 각종 번호를 자리표시로 바꾸세요.
+- 사람은 [갑] [을] [병] … 처럼, 이미 쓰인 자리표시가 있으면 같은 사람에게 같은 표시를 쓰세요. 새 사람은 아직 안 쓴 표시를 쓰세요.
+- 회사는 [회사1] [회사2], 장소는 [장소], 주소는 [주소], 번호는 [번호]로 바꾸세요.
+- 법원·검찰청·경찰서 같은 기관 이름, 법령·조문, 판례 번호, 날짜, 금액은 그대로 두세요.
+
+하지 말 일:
+- 문장·구성·문체·띄어쓰기를 고치지 마세요. 요약하거나 빼거나 덧붙이지 마세요.
+- 설명이나 머리말 없이, 바뀐 본문만 그대로 출력하세요."""
+
+AI_CHUNK = 5000
+
+
+def split_chunks(text: str, size: int = AI_CHUNK) -> list[str]:
+    """문단 경계에서 자른다(한 번 호출이 프록시 제한 시간 안에 끝나도록)."""
+    chunks, cur = [], ""
+    for para in text.split("\n"):
+        if cur and len(cur) + len(para) + 1 > size:
+            chunks.append(cur)
+            cur = ""
+        cur = f"{cur}\n{para}" if cur else para
+        while len(cur) > size:
+            chunks.append(cur[:size])
+            cur = cur[size:]
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def ai_pass(chunk: str, known: list[str]) -> tuple[str, list[str]]:
+    """chunk 는 이미 regex_pass 를 거친 글이어야 한다. 반환: (바뀐 글, 경고)."""
+    from app.drafting import llm
+
+    hint = f"이미 쓰인 자리표시: {' '.join(known)}\n\n" if known else ""
+    out, _ = llm.generate(AI_SYSTEM, [{"role": "user", "text": f"{hint}<서면>\n{chunk}\n</서면>"}], max_tokens=min(8000, len(chunk) * 2 + 500))
+    out = re.sub(r"^\s*<서면>\s*|\s*</서면>\s*$", "", out).strip()
+    warns = []
+    # 모델이 요약·누락했으면 쓰지 않는다
+    if len(out) < len(chunk.strip()) * 0.85 or len(out) > len(chunk.strip()) * 1.2:
+        return chunk, ["AI 결과의 길이가 원문과 많이 달라 이 부분은 1차 결과를 그대로 두었습니다."]
+    # 1차에서 넣은 자리표시가 사라졌으면 쓰지 않는다
+    before = set(re.findall(r"\[[^\]\n]{1,12}\]", chunk))
+    after = set(re.findall(r"\[[^\]\n]{1,12}\]", out))
+    if not before <= after:
+        return chunk, ["AI 결과에서 1차 자리표시 일부가 사라져 이 부분은 1차 결과를 그대로 두었습니다."]
+    # AI 결과도 정규식으로 한 번 더
+    out2, _ = regex_pass(out)
+    return out2, warns

@@ -8,6 +8,7 @@ import { RevealBoot } from '@/components/Reveal';
 import { ALLOW_INDEXING, NOINDEX, SITE_NAME, SITE_URL } from '@/lib/seo';
 import { FIRM } from '@/lib/site';
 import './globals.css';
+import './theme-glass.css';
 
 // 제목 폰트: 함렛(Hahmlet, OFL). next/font/google 은 빌드할 때 파일을 받아 같은 주소로 제공한다 — 외부 요청 없음.
 // 가변 폰트 하나로 제목의 600·700 을 모두 쓴다. 한글은 글자 범위별로 잘린 파일이라 화면에 나온 글자 조각만 받는다.

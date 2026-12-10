@@ -1579,3 +1579,17 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .draft-editor { width: 100%; min-height: 480px; font: inherit; font-size: .86rem; line-height: 1.75; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
 .spinner.inline { display: inline-block; width: 14px; height: 14px; border-width: 2px; margin: 0 6px 0 0; vertical-align: -2px; }
 @media (max-width: 860px) { .draft-body { grid-template-columns: 1fr; } .draft-versions { flex-direction: row; overflow-x: auto; } .draft-versions li { min-width: 170px; } }
+
+/* ── 관리자: 예시 서면 ─────────────────────────────── */
+.ex-steps { list-style: none; display: flex; gap: 8px; margin: 4px 0 14px; padding: 0; font-size: .8rem; color: var(--muted); counter-reset: ex; }
+.ex-steps li { counter-increment: ex; padding: 4px 10px; border-radius: 999px; background: var(--mist); }
+.ex-steps li::before { content: counter(ex) '. '; }
+.ex-steps li.now { background: var(--ink); color: #fff; font-weight: 700; }
+.ex-steps li.done { background: var(--good-soft); color: var(--good); }
+.ex-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+@media (max-width: 760px) { .ex-grid { grid-template-columns: 1fr; } }
+.ex-report { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; font-size: .84rem; }
+.ex-report b { margin-right: 4px; }
+.ex-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--good-soft); color: var(--good); font-size: .76rem; font-weight: 700; }
+.ex-chip.ex-ai { background: #e8eefc; color: #2a4a9b; }
+.muted-row td { color: var(--muted); }

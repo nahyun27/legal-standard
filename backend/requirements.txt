@@ -12,3 +12,4 @@ python-multipart==0.0.20
 pyotp==2.9.0
 qrcode==8.2
 boto3==1.40.70
+pypdf==5.4.0

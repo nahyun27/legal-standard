@@ -58,4 +58,9 @@ class DraftExemplar(Base):
     # 비식별화(이름·주민번호·주소·계좌 제거)를 확인한 변호사. 확인 전에는 생성에 쓰지 않는다.
     deidentified_checked_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    # 관리자 화면 업로드(0009): 올린 사람·확인 시각·비식별화 결과 요약(건수·남은 의심 낱말 — 본문은 넣지 않는다)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deid_report: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
