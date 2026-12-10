@@ -342,7 +342,7 @@ export const SERVICES: Service[] = [
       { key: 'custody', question: '구속되었거나 구속영장이 청구되었나요?', required: '아니오', options: ['예', '아니오'] },
     ],
     prep: 'defense',
-    stage: 'pilot',
+    stage: 'launch', // 최초 런칭 11개에 없음 — 2026-12 변호사 확인으로 닫음,
   },
 
   // ── 가사(시안 v6 추가 · 가격 확정 전) ───────────────────────
@@ -556,7 +556,7 @@ export const SERVICES: Service[] = [
     ],
     chips: ['A4 기준 · 별첨 포함 · 표지 제외', 'PDF 를 올리면 장수를 세어 구간을 골라 드립니다', '영문·투자 계약은 개별 견적'],
     prep: 'contract',
-    stage: 'pilot',
+    stage: 'launch', // 최초 런칭 11개에 없음 — 2026-12 변호사 확인으로 닫음,
   },
   {
     slug: 'agency-media',

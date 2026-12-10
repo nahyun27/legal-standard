@@ -1033,6 +1033,26 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .auth-steps li.now span { border-color: var(--tag); color: var(--tag); }
 
 /* ── 문진 ─────────────────────────────────────────── */
+/* 선택지 버튼(문진 질문) — 한 개 고르기·여러 개 고르기·모르겠어요 */
+.q-field .q-hint { margin-top: -2px; }
+.opt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt-chip {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 9px 15px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink);
+  font: inherit; font-size: .9rem; text-align: left; cursor: pointer; transition: border-color .15s, background .15s, color .15s;
+}
+.opt-chip:hover { border-color: var(--ink-soft); }
+.opt-chip.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+.opt-box { width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 4px; display: inline-grid; place-items: center; flex: none; opacity: .8; }
+.opt-unknown { justify-self: start; min-height: 34px; padding: 6px 12px; font-size: .82rem; color: var(--ink-soft); border-style: dashed; }
+.opt-unknown.on { border-style: solid; }
+.field .other-input { margin-top: 2px; }
+.money-input { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.money-input input { flex: 1 1 180px; }
+.money-unit { color: var(--ink-soft); font-size: .9rem; }
+.money-read { color: var(--ink); font-weight: 700; font-size: .85rem; }
+.field input:disabled, .field textarea:disabled { background: var(--mist); color: var(--muted); }
+@media (max-width: 480px) { .opt-chip { font-size: .88rem; padding: 8px 13px; } }
 .intake-layout { padding-top: 36px; }
 .intake-card { padding: 26px 28px 24px; }
 @media (max-width: 560px) { .intake-card { padding: 20px 16px; } }
@@ -1053,6 +1073,26 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .sum-list dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .sum-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 1px dashed var(--line); }
 .sum-total b { font-size: 1.25rem; color: var(--tag); font-variant-numeric: tabular-nums; }
+/* 작성 진행 상황 + 실시간 요약 */
+.prog-steps { list-style: none; margin: 12px 0 16px; padding: 0; display: grid; gap: 4px; }
+.prog-steps button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: .88rem; text-align: left; color: var(--muted); cursor: pointer; }
+.prog-steps button:disabled { cursor: default; }
+.prog-steps li.done button:hover { background: var(--mist); }
+.prog-steps li.now button { background: var(--mist); color: inherit; font-weight: 700; }
+.prog-dot { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); font-size: .74rem; }
+.prog-steps li.done .prog-dot { background: var(--good); border-color: var(--good); color: #fff; }
+.prog-steps li.now .prog-dot { border-color: var(--ink); background: var(--ink); color: #fff; }
+.prog-label { flex: 1; }
+.prog-state { font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--mist); color: var(--muted); }
+.prog-steps li.done .prog-state { background: var(--good-soft); color: var(--good); }
+.prog-steps li.now .prog-state { background: var(--ink); color: #fff; }
+.prog-steps p { margin: 4px 10px 6px 42px; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+.live-sum { max-height: 320px; overflow-y: auto; margin-top: 8px; padding-right: 4px; }
+.live-sum dd { font-weight: 600; max-width: 62%; }
+@media (max-width: 900px) {
+  .prog-steps { display: none; }   /* 모바일은 폼 위 단계 표시가 있으므로 요약만 */
+  .live-sum { max-height: 180px; }
+}
 .autosave { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: .74rem; color: var(--good); }
 
 /* ── 내 상황 확인(/diagnosis) ─────────────────────── */

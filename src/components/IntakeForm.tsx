@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, CloudCheck, Paperclip, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import PaymentConsent from '@/components/PaymentConsent';
-import { questionsFor } from '@/data/intakeQuestions';
+import IntakeQuestion, { answered } from '@/components/IntakeQuestion';
+import { isVisible, questionsFor } from '@/data/intakeQuestions';
 import type { Service } from '@/data/types';
 import { TrustSeal } from '@/components/ui';
 import { bandFor, optionOf, optionTitle, orderOptions, serviceTitle } from '@/data/services';
 import { api, fmtSize, upload, type CaseDetail, type Quote } from '@/lib/api';
-import { priceText, won } from '@/lib/format';
+import { koreanMoney, priceText, won } from '@/lib/format';
 import { countPdfPages } from '@/lib/pdfPages';
 import { NO_CONSENTS, consentsOk, startPayment, type Consents, type PayMethod } from '@/lib/payment';
 
@@ -24,7 +25,12 @@ import { NO_CONSENTS, consentsOk, startPayment, type Consents, type PayMethod } 
  * 두 방식이 있는 상품은 첫 단계에서 방식(서면만 받기 / 변호사에게 맡기기)을 고른다 — 상품 페이지에서 고른 방식이 기본값.
  */
 const STEPS = ['당사자 정보', '사건 내용', '증거 자료', '총액 확인'] as const;
-const ANSWER_KEY = (k: string) => `q-${k}`;
+const STEP_DESC = [
+  '의뢰인과 상대방을 적어 주세요.',
+  '있었던 일과 문항에 답해 주세요. 답한 내용은 오른쪽 요약에 바로 반영됩니다.',
+  '계약서·대화 내용·입금 내역 등 가지고 있는 자료를 올려 주세요.',
+  '수임료와 실비를 항목별로 확인하고 접수합니다.',
+] as const;
 
 interface Draft {
   step: number;
@@ -49,6 +55,8 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   const router = useRouter();
   const { user, ready } = useAuth();
   const [d, setD] = useState<Draft>(EMPTY);
+  // 앞 답에 따라 열리는 질문 — 숨은 질문은 검사·저장하지 않는다
+  const visibleQs = questions.filter((q) => isVisible(q, questions, d.answers));
   const [files, setFiles] = useState<File[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -166,7 +174,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
           claim_amount: digits(d.amount) ? Number(digits(d.amount)) : null,
           facts: d.facts,
           // 질문 라벨로 저장 — 관리자 검수 화면에 그대로 보인다
-          answers: Object.fromEntries(questions.filter((q) => d.answers[q.key]).map((q) => [q.label, d.answers[q.key]])),
+          answers: Object.fromEntries(visibleQs.filter((q) => answered(q, d.answers[q.key])).map((q) => [q.label, d.answers[q.key]])),
           parent_case_id: parentId ?? null,
           source: document.referrer ? new URL(document.referrer).hostname.slice(0, 100) : null,
         }),
@@ -196,7 +204,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   const step = d.step;
   const canNext =
     step === 0 ? d.clientName.trim().length >= 2 && digits(d.phone).length >= 10 && (isQuote || !!track) && screenOk
-    : step === 1 ? (!service.claimRequired || !!digits(d.amount)) && d.facts.trim().length >= 10 && questions.every((q) => !q.required || !!d.answers[q.key]?.trim())
+    : step === 1 ? (!service.claimRequired || !!digits(d.amount)) && d.facts.trim().length >= 10 && visibleQs.every((q) => !q.required || answered(q, d.answers[q.key]))
     : true;
   const consentOk = isQuote || consentsOk(consents);
   const setAnswer = (k: string, v: string) => setD({ ...d, answers: { ...d.answers, [k]: v } });
@@ -290,35 +298,14 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
             <div className="field">
               <label htmlFor="am">청구 금액(소가){service.claimRequired ? '' : ' (해당 시)'}</label>
               <input id="am" value={d.amount} onChange={set('amount')} inputMode="numeric" placeholder="예: 5,000,000" required={service.claimRequired} />
-              <span className="hint">인지대·송달료 등 실비 계산에 사용합니다.</span>
+              <span className="hint">{digits(d.amount) ? <b className="money-read">{koreanMoney(Number(digits(d.amount)))}</b> : null}{digits(d.amount) ? ' · ' : ''}인지대·송달료 등 실비 계산에 사용합니다.</span>
             </div>
             <div className="field">
               <label htmlFor="fa">무슨 일이 있었나요?</label>
               <textarea id="fa" value={d.facts} onChange={set('facts')} placeholder="언제, 누구와, 무슨 일이 있었는지 날짜순으로 적어 주세요." maxLength={10000} />
               <span className="hint">{d.facts.length.toLocaleString()} / 10,000자</span>
             </div>
-            {questions.map((q) => {
-              const id = ANSWER_KEY(q.key);
-              const v = d.answers[q.key] ?? '';
-              return (
-                <div key={q.key} className="field">
-                  <label htmlFor={id}>{q.label}{q.required ? '' : ' (선택)'}</label>
-                  {q.type === 'select' ? (
-                    <select id={id} value={v} onChange={(e) => setAnswer(q.key, e.target.value)} required={q.required}>
-                      <option value="">선택하세요</option>
-                      {q.options!.map((o) => <option key={o} value={o}>{o}</option>)}
-                    </select>
-                  ) : q.type === 'textarea' ? (
-                    <textarea id={id} value={v} onChange={(e) => setAnswer(q.key, e.target.value)} placeholder={q.placeholder} maxLength={5000} style={{ minHeight: 80 }} />
-                  ) : (
-                    <input id={id} type={q.type === 'number' ? 'text' : q.type} inputMode={q.type === 'number' ? 'numeric' : undefined}
-                      value={v} placeholder={q.placeholder} maxLength={500} required={q.required}
-                      onChange={(e) => setAnswer(q.key, q.type === 'number' ? (digits(e.target.value) ? Number(digits(e.target.value)).toLocaleString('ko-KR') : '') : e.target.value)} />
-                  )}
-                  {q.hint && <span className="hint">{q.hint}</span>}
-                </div>
-              );
-            })}
+            {visibleQs.map((q) => <IntakeQuestion key={q.key} q={q} value={d.answers[q.key] ?? ''} onChange={(v) => setAnswer(q.key, v)} />)}
           </>
         )}
         {step === 2 && (
@@ -415,14 +402,33 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     </div>
     <aside className="price-panel intake-summary">
       <div className="detail-block">
-        <span className="eyebrow" style={{ marginBottom: 6 }}>입력 내용 확인</span>
+        <span className="eyebrow" style={{ marginBottom: 6 }}>작성 진행 상황</span>
         <h3>{serviceTitle(service)}</h3>
-        <dl className="sum-list">
+        <ol className="prog-steps">
+          {STEPS.map((label, i) => {
+            const state = i < step ? 'done' : i === step ? 'now' : 'wait';
+            return (
+              <li key={label} className={state}>
+                <button type="button" disabled={i > step || !!busy} onClick={() => go(i)}>
+                  <span className="prog-dot">{i < step ? <Check size={12} /> : i + 1}</span>
+                  <span className="prog-label">{label}</span>
+                  <span className="prog-state">{state === 'done' ? '완료' : state === 'now' ? '작성 중' : '대기'}</span>
+                </button>
+                {state === 'now' && <p>{STEP_DESC[i]}</p>}
+              </li>
+            );
+          })}
+        </ol>
+        <span className="eyebrow" style={{ marginBottom: 0 }}>실시간 요약</span>
+        <dl className="sum-list live-sum">
           {options.length > 1 && <div><dt>{optionTitle(service)}</dt><dd>{track?.label ?? '—'}</dd></div>}
           {service.unitCount && <div><dt>{service.unitCount.label}</dt><dd>{units}개</dd></div>}
           <div><dt>의뢰인</dt><dd>{d.clientName || '—'}</dd></div>
           <div><dt>상대방</dt><dd>{d.opponent || '—'}</dd></div>
-          <div><dt>청구 금액</dt><dd>{d.amount ? `${d.amount}원` : '—'}</dd></div>
+          {(service.claimRequired || d.amount) && <div><dt>청구 금액</dt><dd>{digits(d.amount) ? koreanMoney(Number(digits(d.amount))) : '—'}</dd></div>}
+          {visibleQs.filter((q) => answered(q, d.answers[q.key])).map((q) => (
+            <div key={q.key}><dt>{q.summary ?? q.label}</dt><dd>{d.answers[q.key]}</dd></div>
+          ))}
           <div><dt>첨부 자료</dt><dd>{files.length ? `${files.length}개` : '—'}</dd></div>
         </dl>
         <div className="sum-total">

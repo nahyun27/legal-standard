@@ -19,3 +19,13 @@ export function priceText(s: Service, key?: string): string {
   if (low !== null) return `${won(low)}~`;
   return s.price?.kind === 'quote' ? '개별 견적' : '가격 확정 전';
 }
+
+/** 금액을 읽기 쉬운 한글 단위로: 12345678 → "1,234만 5,678원", 100000000 → "1억 원" */
+export function koreanMoney(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const eok = Math.floor(n / 1e8);
+  const man = Math.floor((n % 1e8) / 1e4);
+  const won = n % 1e4;
+  const parts = [eok && `${eok.toLocaleString('ko-KR')}억`, man && `${man.toLocaleString('ko-KR')}만`, won && won.toLocaleString('ko-KR')].filter(Boolean);
+  return `${parts.join(' ')}${won ? '원' : ' 원'}`;
+}

@@ -5,7 +5,7 @@ import { glossed } from '@/components/Glossed';
 import Reveal from '@/components/Reveal';
 import ServiceOrder from '@/components/ServiceOrder';
 import { AddonLines, AreaBadges, DocStamp, PageHero, PartList, PriceRows } from '@/components/ui';
-import { FAQ } from '@/data/faq';
+import { CERTIFIED_LETTER_FAQ, FAQ } from '@/data/faq';
 import { PREP, SERVICES, TRACK_INFO, getService, serviceTitle, waysOf } from '@/data/services';
 import { priceText } from '@/lib/format';
 import { pageMeta } from '@/lib/seo';
@@ -37,6 +37,8 @@ export default async function ServiceDetail({ params }: PageProps<'/services/[sl
     ...(twoWays ? ['「서면만 받기」와 「변호사에게 맡기기」는 무엇이 다른가요?'] : []),
     '표시된 가격 외에 추가 비용이 있나요?', '상대방이 이의하거나 사건이 커지면 어떻게 되나요?', '진행이 어려운 사건이면 어떻게 되나요?',
   ].includes(f.q));
+  // 상품 전용 질문은 공통 질문보다 앞에
+  if (s.slug === 'certified-letter') faqs.unshift(...CERTIFIED_LETTER_FAQ);
 
   return (
     <>
