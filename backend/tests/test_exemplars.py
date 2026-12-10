@@ -114,3 +114,32 @@ def test_guess_slug_and_auto_title(client, db):
     r2 = client.post("/api/v1/admin/exemplars", json={"service_slug": "payment-order", "content": body, "title": "원고 홍길동 사건 소장"})
     assert r1.json()["title"] == "payment-order 예시 1"
     assert "홍길동" not in r2.json()["title"]
+
+
+def test_bulk_upload_goes_to_pending_then_approve(client, db, monkeypatch):
+    from app.drafting.service import pick_exemplars
+    make_user(client, db, "변호사", lawyer=True)
+    files = [
+        ("files", ("A_홍길동_지급명령.docx", _docx("지급명령 신청서\n" + SAMPLE), "application/octet-stream")),
+        ("files", ("B.txt", ("고소장\n" + SAMPLE).encode(), "text/plain")),
+        ("files", ("C.hwp", b"xx", "application/octet-stream")),
+    ]
+    r = client.post("/api/v1/admin/exemplars/upload", files=files)
+    assert r.status_code == 200, r.text
+    res = r.json()["results"]
+    assert [x["ok"] for x in res] == [True, True, False]
+    assert res[0]["service_slug"] == "payment-order" and res[1]["service_slug"] == "complaint"
+    # 검토 대기는 초안에 쓰이지 않고, 제목에 파일 이름(의뢰인 이름)이 들어가지 않는다
+    assert pick_exemplars(db, "payment-order") == []
+    pend = client.get("/api/v1/admin/exemplars?pending=true").json()["items"]
+    assert len(pend) == 2 and all(i["pending"] for i in pend) and all("홍길동" not in i["title"] for i in pend)
+    ex_id = res[0]["id"]
+    # 남은 전화번호가 있으면 승인이 막힌다(임시 저장은 된다)
+    text = client.get(f"/api/v1/admin/exemplars/{ex_id}").json()["content"]
+    assert client.patch(f"/api/v1/admin/exemplars/{ex_id}", json={"content": text + "\n010-1111-2222"}).status_code == 200
+    assert client.patch(f"/api/v1/admin/exemplars/{ex_id}", json={"approve": True}).status_code == 400
+    r = client.patch(f"/api/v1/admin/exemplars/{ex_id}", json={"content": text, "approve": True})
+    assert r.status_code == 200 and r.json()["pending"] is False
+    assert [e.id for e in pick_exemplars(db, "payment-order")] == [ex_id]
+    log = db.query(AuditLog).filter(AuditLog.action == "exemplar.upload").one()
+    assert "홍길동" not in str(log.detail)

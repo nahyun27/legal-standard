@@ -1,6 +1,10 @@
 """예시 서면(AI 초안 참고 자료, RAG) 관리 API — 관리자 화면 "예시 서면".
 
-흐름: 변호사가 원본 파일을 올린다 → 서버가 메모리에서 글자를 뽑아 정규식으로 1차 비식별화해 돌려준다(원본은 저장하지 않음)
+흐름 A(올려 두기 — 기본): 변호사가 파일 여러 개를 올리면 서버가 메모리에서 글자를 뽑아 정규식으로 비식별화하고,
+  지운 본만 "검토 대기"(deidentified_checked_by 없음)로 저장한다. 원본은 저장하지 않는다. 검토 대기는 초안 생성에 쓰지 않는다.
+  나중에 담당자가 열어 고치고(필요하면 AI 2차) "개인정보 없음"을 확인해 승인하면 그때부터 참고 자료로 쓰인다.
+  승인할 때 주민번호·전화·계좌 등이 남아 있으면 막는다.
+흐름 B(바로 저장): 변호사가 원본 파일을 올린다 → 서버가 메모리에서 글자를 뽑아 정규식으로 1차 비식별화해 돌려준다(원본은 저장하지 않음)
 → (AI 가 켜져 있으면) 1차 결과만 조각내어 법인 AWS 모델로 2차 비식별화 → 변호사가 결과를 보고 고친 뒤 저장.
 저장할 때 서버가 한 번 더 검사해 주민번호·전화·계좌 등이 남아 있으면 막는다. 저장한 사람이 비식별화 확인자가 된다.
 
@@ -55,6 +59,10 @@ class ExemplarPatch(BaseModel):
     content: str | None = Field(default=None, min_length=50, max_length=deidentify.MAX_CHARS)
     note: str | None = Field(default=None, max_length=2000)
     active: bool | None = None
+    service_slug: str | None = Field(default=None, min_length=2, max_length=40)
+    # 검토 대기 → 승인(이 요청을 보낸 사람이 비식별화 확인자가 된다)
+    approve: bool = False
+    ai_used: bool | None = None
 
 
 def _blocked(content: str) -> dict:
@@ -90,7 +98,7 @@ def _item(e: DraftExemplar, names: dict[int, str], with_content: bool = False) -
         "id": e.id, "service_slug": e.service_slug, "title": e.title, "note": e.note, "active": e.active,
         "chars": len(e.content), "checked_by_name": names.get(e.deidentified_checked_by or 0),
         "created_by_name": names.get(e.created_by or 0), "checked_at": e.checked_at, "created_at": e.created_at,
-        "updated_at": e.updated_at, "report": e.deid_report,
+        "updated_at": e.updated_at, "report": e.deid_report, "pending": e.deidentified_checked_by is None,
     }
     if with_content:
         d["content"] = e.content
@@ -133,6 +141,50 @@ async def deidentify_upload(request: Request, file: UploadFile | None = File(def
             "guess_slug": deidentify.guess_slug(out)}
 
 
+@router.post("/upload")
+async def upload_pending(request: Request, files: list[UploadFile] = File(default=[]), text: str | None = Form(default=None),
+                         staff: User = Depends(get_editor), db: Session = Depends(get_db)) -> dict:
+    """여러 파일을 받아 비식별화한 본만 "검토 대기"로 저장한다. 원본은 저장하지 않는다."""
+    jobs: list[tuple[str, bytes | None, str | None]] = []
+    for f in files[:30]:
+        data = await f.read(MAX_UPLOAD + 1)
+        await f.close()
+        jobs.append((f.filename or "파일", data, None))
+    if text and text.strip():
+        jobs.append(("붙여넣은 본문", None, text))
+    if not jobs:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="파일을 올리거나 본문을 붙여 넣어 주세요.")
+    results = []
+    for name, data, raw in jobs:
+        try:
+            if data is not None:
+                if len(data) > MAX_UPLOAD:
+                    raise deidentify.ExtractError("파일은 15MB 까지 올릴 수 있습니다.")
+                raw = deidentify.extract_text(name, data)
+            out, rep = deidentify.regex_pass(raw or "")
+            if len(out.strip()) < 50:
+                raise deidentify.ExtractError("본문이 너무 짧습니다.")
+        except deidentify.ExtractError as e:
+            results.append({"name": name, "ok": False, "error": str(e)})
+            continue
+        finally:
+            data = raw = None
+        slug = deidentify.guess_slug(out) or "unclassified"
+        d = rep.as_dict()
+        d["guessed"] = slug != "unclassified"
+        e = DraftExemplar(service_slug=slug, title=_title(db, slug, None), content=out, deid_report=d,
+                          created_by=staff.id, active=True, deidentified_checked_by=None)
+        db.add(e)
+        db.flush()
+        results.append({"name": name, "ok": True, "id": e.id, "service_slug": slug, "leftovers": rep.blocking})
+    saved = [r for r in results if r["ok"]]
+    record(db, "exemplar.upload", actor_id=staff.id, target_type="exemplar", target_id=None,
+           detail={"files": len(jobs), "saved": len(saved), "failed": len(jobs) - len(saved)}, request=request)
+    db.commit()
+    # 응답에 파일 이름은 돌려주지만 저장하지는 않는다(의뢰인 이름이 들어 있을 수 있음)
+    return {"results": results}
+
+
 @router.post("/ai-pass")
 def ai_pass(payload: AiPassIn, _: User = Depends(get_editor)) -> dict:
     """1차 결과의 한 조각을 AI 로 2차 비식별화. 정규식을 다시 거친 글만 받는다(원본이 모델로 가지 않게)."""
@@ -147,10 +199,14 @@ def ai_pass(payload: AiPassIn, _: User = Depends(get_editor)) -> dict:
 
 
 @router.get("")
-def list_exemplars(service_slug: str | None = None, _: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+def list_exemplars(service_slug: str | None = None, pending: bool | None = None, _: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
     q = select(DraftExemplar).order_by(DraftExemplar.id.desc())
     if service_slug:
         q = q.where(DraftExemplar.service_slug == service_slug)
+    if pending is True:
+        q = q.where(DraftExemplar.deidentified_checked_by.is_(None))
+    elif pending is False:
+        q = q.where(DraftExemplar.deidentified_checked_by.is_not(None))
     rows = db.scalars(q).all()
     names = _names(db, {r.deidentified_checked_by for r in rows} | {r.created_by for r in rows})
     return {"items": [_item(r, names) for r in rows]}
@@ -188,14 +244,39 @@ def update_exemplar(exemplar_id: int, payload: ExemplarPatch, request: Request, 
     if not e:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
     changed = []
+    approved = e.deidentified_checked_by is not None
+    ai_used = payload.ai_used if payload.ai_used is not None else bool((e.deid_report or {}).get("ai_used"))
     if payload.content is not None:
         content = deidentify.normalize(payload.content)
-        rep = _blocked(content)
-        rep["ai_used"] = bool((e.deid_report or {}).get("ai_used"))
+        if approved or payload.approve:
+            rep = _blocked(content)  # 쓰이는(쓰일) 예시는 번호가 남아 있으면 막는다
+        else:
+            rep = deidentify.check(content).as_dict()  # 검토 대기 중 임시 저장은 막지 않는다
+        rep["ai_used"] = ai_used
         e.content, e.deid_report = content, rep
-        # 본문을 고친 사람이 다시 확인한 것으로 본다
-        e.deidentified_checked_by, e.checked_at = staff.id, now()
+        if approved:
+            # 쓰이는 예시의 본문을 고친 사람이 다시 확인한 것으로 본다
+            e.deidentified_checked_by, e.checked_at = staff.id, now()
         changed.append("content")
+    if payload.approve and not approved:
+        if payload.content is None:
+            rep = _blocked(e.content)
+            rep["ai_used"] = ai_used
+            e.deid_report = rep
+        if e.service_slug == "unclassified" and not payload.service_slug:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="상품을 골라 주세요.")
+        e.deidentified_checked_by, e.checked_at = staff.id, now()
+        changed.append("approve")
+    if payload.service_slug is not None:
+        if not SLUG.match(payload.service_slug) or payload.service_slug == "unclassified":
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="상품을 골라 주세요.")
+        if payload.service_slug != e.service_slug:
+            # 사람이 고른 분류 — "자동 분류" 표시를 지우고, 자동 제목이면 새 상품 기준으로 다시 붙인다
+            if re.match(r"^[a-z][a-z0-9-]+ 예시 \d+$", e.title):
+                e.title = _title(db, payload.service_slug, None)
+            e.service_slug = payload.service_slug
+        e.deid_report = {**(e.deid_report or {}), "guessed": False}
+        changed.append("service_slug")
     if payload.title is not None:
         e.title = _clean(payload.title) or e.title
         changed.append("title")
