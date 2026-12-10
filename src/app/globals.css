@@ -1595,5 +1595,7 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .muted-row td { color: var(--muted); }
 .ex-queue { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; background: var(--mist); font-size: .86rem; }
 .ex-grid .field select, .ex-grid .field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.ex-more { margin: 2px 0 12px; font-size: .86rem; }
+.ex-more summary { cursor: pointer; color: var(--ink-soft); margin-bottom: 8px; }
 .ex-grid-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.6fr); }
 @media (max-width: 760px) { .ex-grid-3 { grid-template-columns: 1fr; } }

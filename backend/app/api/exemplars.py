@@ -12,7 +12,7 @@ import re
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.admin import get_staff_user
@@ -43,7 +43,8 @@ class AiPassIn(BaseModel):
 
 class ExemplarIn(BaseModel):
     service_slug: str = Field(min_length=2, max_length=40)
-    title: str = Field(min_length=1, max_length=200)
+    # 비우면 "{상품} 예시 n" 으로 붙인다(파일 이름은 의뢰인 이름이 들어가기 쉬워 쓰지 않는다)
+    title: str | None = Field(default=None, max_length=200)
     content: str = Field(min_length=50, max_length=deidentify.MAX_CHARS)
     note: str | None = Field(default=None, max_length=2000)
     ai_used: bool = False
@@ -63,6 +64,20 @@ def _blocked(content: str) -> dict:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
                             detail=f"아직 지워지지 않은 정보가 있습니다: {', '.join(labels.get(k, k) for k in rep.blocking)}. 고친 뒤 다시 저장해 주세요.")
     return rep.as_dict()
+
+
+def _clean(s: str | None) -> str | None:
+    """제목·메모도 본문과 같은 정규식 비식별화를 거친다."""
+    s = (s or "").strip()
+    return deidentify.regex_pass(s)[0] if s else None
+
+
+def _title(db: Session, slug: str, given: str | None) -> str:
+    t = _clean(given)
+    if t:
+        return t[:200]
+    n = db.scalar(select(func.count()).select_from(DraftExemplar).where(DraftExemplar.service_slug == slug)) or 0
+    return f"{slug} 예시 {n + 1}"
 
 
 def _names(db: Session, ids: set[int]) -> dict[int, str]:
@@ -114,7 +129,8 @@ async def deidentify_upload(request: Request, file: UploadFile | None = File(def
     record(db, "exemplar.deidentify", actor_id=staff.id, target_type="exemplar", target_id=None,
            detail={"chars": len(out), "counts": rep.counts, "names": rep.names, "companies": rep.companies}, request=request)
     db.commit()
-    return {"text": out, "report": rep.as_dict(), "chunks": deidentify.split_chunks(out), "truncated": truncated}
+    return {"text": out, "report": rep.as_dict(), "chunks": deidentify.split_chunks(out), "truncated": truncated,
+            "guess_slug": deidentify.guess_slug(out)}
 
 
 @router.post("/ai-pass")
@@ -155,7 +171,8 @@ def create_exemplar(payload: ExemplarIn, request: Request, staff: User = Depends
     content = deidentify.normalize(payload.content)
     rep = _blocked(content)
     rep["ai_used"] = payload.ai_used
-    e = DraftExemplar(service_slug=payload.service_slug, title=payload.title.strip(), content=content, note=(payload.note or "").strip() or None,
+    e = DraftExemplar(service_slug=payload.service_slug, title=_title(db, payload.service_slug, payload.title), content=content,
+                      note=_clean(payload.note),
                       deidentified_checked_by=staff.id, checked_at=now(), created_by=staff.id, deid_report=rep, active=True)
     db.add(e)
     db.flush()
@@ -180,10 +197,10 @@ def update_exemplar(exemplar_id: int, payload: ExemplarPatch, request: Request, 
         e.deidentified_checked_by, e.checked_at = staff.id, now()
         changed.append("content")
     if payload.title is not None:
-        e.title = payload.title.strip()
+        e.title = _clean(payload.title) or e.title
         changed.append("title")
     if payload.note is not None:
-        e.note = payload.note.strip() or None
+        e.note = _clean(payload.note)
         changed.append("note")
     if payload.active is not None:
         e.active = payload.active

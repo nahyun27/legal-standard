@@ -100,3 +100,17 @@ def test_split_chunks_respects_size(chunk):
     text = "\n".join(["가" * 900] * 20)
     parts = deidentify.split_chunks(text, chunk)
     assert all(len(p) <= chunk for p in parts) and "".join(p.replace("\n", "") for p in parts) == text.replace("\n", "")
+
+
+def test_guess_slug_and_auto_title(client, db):
+    assert deidentify.guess_slug("지 급 명 령 신 청 서\n채권자 [갑]") == "payment-order"
+    assert deidentify.guess_slug("고  소  장\n고소인 [갑]") == "complaint"
+    assert deidentify.guess_slug("양육비 직접지급명령 신청") == "child-support-order"
+    make_user(client, db, "변호사", lawyer=True)
+    r = client.post("/api/v1/admin/exemplars/deidentify", data={"text": SAMPLE.replace("원고 홍길동", "지급명령 신청서\n채권자 홍길동")})
+    assert r.json()["guess_slug"] == "payment-order"
+    body = r.json()["text"]
+    r1 = client.post("/api/v1/admin/exemplars", json={"service_slug": "payment-order", "content": body})
+    r2 = client.post("/api/v1/admin/exemplars", json={"service_slug": "payment-order", "content": body, "title": "원고 홍길동 사건 소장"})
+    assert r1.json()["title"] == "payment-order 예시 1"
+    assert "홍길동" not in r2.json()["title"]

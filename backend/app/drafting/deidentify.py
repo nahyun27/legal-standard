@@ -305,3 +305,45 @@ def ai_pass(chunk: str, known: list[str]) -> tuple[str, list[str]]:
     # AI 결과도 정규식으로 한 번 더
     out2, _ = regex_pass(out)
     return out2, warns
+
+
+# ---------- 상품 추정 -------------------------------------------------------------
+# 서면 앞부분의 낱말로 어떤 상품의 예시인지 짐작한다(틀리면 사람이 고친다). 구체적인 것부터.
+GUESS: list[tuple[str, str]] = [
+    (r"양육비\s*직접\s*지급\s*명령", "child-support-order"),
+    (r"지\s*급\s*명\s*령", "payment-order"),
+    (r"임차권\s*등기", "lease-registration"),
+    (r"증거\s*보전", "evidence-preservation"),
+    (r"가\s*압\s*류", "provisional-attachment"),
+    (r"채권\s*압류|추심\s*명령", "seizure"),
+    (r"재산\s*명시", "asset-disclosure"),
+    (r"재산\s*조회", "asset-inquiry"),
+    (r"채무\s*불이행자\s*명부", "debtor-registry"),
+    (r"소송\s*비용액", "cost-fixation"),
+    (r"상속\s*재산\s*분할|특별\s*대리인", "inheritance-division"),
+    (r"상속\s*포기|한정\s*승인", "inheritance-package"),
+    (r"재정\s*신청|불송치", "objection"),
+    (r"배상\s*명령", "restitution"),
+    (r"형사\s*조정", "criminal-mediation"),
+    (r"탄\s*원\s*서", "petition"),
+    (r"고\s*소\s*장", "complaint"),
+    (r"협의\s*이혼", "divorce-agreement"),
+    (r"상간|부정\s*행위", "paramour-suit"),
+    (r"이혼.{0,20}조정|조정.{0,20}이혼", "divorce-mediation"),
+    (r"이\s*혼", "divorce-suit"),
+    (r"후견", "guardianship"),
+    (r"개\s*명", "name-change"),
+    (r"답\s*변\s*서|준\s*비\s*서\s*면", "answer-brief"),
+    (r"내\s*용\s*증\s*명", "certified-letter"),
+    (r"합\s*의\s*서", "settlement"),
+    (r"의\s*견\s*서", "victim-opinion"),
+    (r"소\s*장", "small-claims"),
+]
+
+
+def guess_slug(text: str) -> str | None:
+    for head in (text[:300], text[:2000]):
+        for pat, slug in GUESS:
+            if re.search(pat, head):
+                return slug
+    return None

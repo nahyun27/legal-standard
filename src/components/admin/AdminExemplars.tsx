@@ -20,10 +20,9 @@ interface Item {
   content?: string;
 }
 interface Status { ai_enabled: boolean; chunk: number; max_chars: number; max_exemplars: number }
-interface DeidResult { text: string; report: Report; chunks: string[]; truncated: boolean }
+interface DeidResult { text: string; report: Report; chunks: string[]; truncated: boolean; guess_slug: string | null }
 /** 여러 파일을 한 번에 올리면 지운 결과를 줄 세워 두고, 하나씩 확인·저장한다 */
 interface Queued { name: string; res: DeidResult }
-const baseName = (n: string) => n.replace(/\.[^.]+$/, '').slice(0, 60);
 
 const KIND: Record<string, string> = {
   rrn: '주민등록번호', phone: '전화번호', email: '이메일', card: '카드번호', account: '계좌번호', brn: '사업자등록번호',
@@ -106,7 +105,9 @@ export default function AdminExemplars() {
 
   function show(q: Queued | null) {
     setRes(q?.res ?? null); setText(q?.res.text ?? ''); setCurrent(q?.name ?? null);
-    setTitle(q && q.name !== '붙여넣은 본문' ? baseName(q.name) : ''); setNote(''); setAiUsed(false); setAiWarn([]); setConfirmed(false);
+    // 제목은 비워 두면 「상품 예시 n」으로 자동. 파일 이름은 의뢰인 이름이 들어가기 쉬워 쓰지 않는다
+    setTitle(''); setNote('');
+    if (q?.res.guess_slug && PRODUCTS.some((p) => p.slug === q.res.guess_slug)) setSlug(q.res.guess_slug); setAiUsed(false); setAiWarn([]); setConfirmed(false);
   }
 
   /** 지금 것을 끝내고(저장 또는 버림) 다음 파일로. 남은 게 없으면 처음 화면으로 */
@@ -151,7 +152,6 @@ export default function AdminExemplars() {
     if (head) {
       show(head);
       // 한 파일만 올렸고 제목을 미리 적었으면 그 제목을 쓴다
-      if (jobs.length === 1 && title.trim()) setTitle(title);
     } else if (bad.length === 1) {
       setError(`${bad[0].name}: ${bad[0].error}`); setFailed([]);
     }
@@ -185,8 +185,9 @@ export default function AdminExemplars() {
   async function save() {
     setBusy(true); setError(null);
     try {
-      await api<Item>('/admin/exemplars', { method: 'POST', body: JSON.stringify({ service_slug: slug, title: title.trim(), content: text, note: note.trim() || null, ai_used: aiUsed }) });
-      setMsg(queue.length ? `「${title.trim()}」을 저장했습니다. 다음 파일을 확인해 주세요 (남은 파일 ${queue.length}개).` : '예시 서면을 저장했습니다. 이 상품의 AI 초안을 만들 때 참고합니다.');
+      const auto = `${productName(slug)} 예시 ${(items?.filter((i) => i.service_slug === slug).length ?? 0) + 1}`;
+      const saved = await api<Item>('/admin/exemplars', { method: 'POST', body: JSON.stringify({ service_slug: slug, title: title.trim() || auto, content: text, note: note.trim() || null, ai_used: aiUsed }) });
+      setMsg(queue.length ? `「${saved.title}」을 저장했습니다. 다음 파일을 확인해 주세요 (남은 파일 ${queue.length}개).` : '예시 서면을 저장했습니다. 이 상품의 AI 초안을 만들 때 참고합니다.');
       next();
       load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -235,18 +236,7 @@ export default function AdminExemplars() {
           )}
           {!res ? (
             <>
-              <div className="ex-grid">
-                <div className="field">
-                  <label htmlFor="ex-slug">상품</label>
-                  <select id="ex-slug" value={slug} onChange={(e) => setSlug(e.target.value)}>
-                    {PRODUCTS.map((s) => <option key={s.slug} value={s.slug}>{s.name}{activeCount(s.slug) ? ` (${activeCount(s.slug)}건)` : ''}</option>)}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="ex-title">제목 <span className="sub">(이름 등 개인정보 없이)</span></label>
-                  <input id="ex-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="예: 대여금 지급명령 — 분할 대여, 일부 변제" />
-                </div>
-              </div>
+              <p className="sub" style={{ marginBottom: 10 }}>파일만 올리면 됩니다. 상품은 본문을 보고 자동으로 고르고, 제목도 자동으로 붙습니다.</p>
               <div className="tabs" role="tablist" style={{ margin: '6px 0 10px' }}>
                 <button role="tab" aria-selected={mode === 'file'} className={mode === 'file' ? 'on' : ''} onClick={() => setMode('file')}>파일 올리기</button>
                 <button role="tab" aria-selected={mode === 'paste'} className={mode === 'paste' ? 'on' : ''} onClick={() => setMode('paste')}>본문 붙여넣기</button>
@@ -273,7 +263,7 @@ export default function AdminExemplars() {
                       ))}
                     </ul>
                   )}
-                  {files.length > 1 && <span className="hint">모두 위에서 고른 상품으로 올라갑니다(확인할 때 파일마다 바꿀 수 있습니다). 제목은 파일 이름으로 채워집니다.</span>}
+                  {files.length > 1 && <span className="hint">상품은 파일마다 본문을 보고 자동으로 고릅니다(확인할 때 바꿀 수 있습니다).</span>}
                   <span className="hint">스캔한 PDF(사진처럼 된 PDF)는 글자를 읽을 수 없습니다. 구글 문서는 「다운로드 → DOCX」로 받아 올려 주세요.</span>
                 </div>
               ) : (
@@ -315,22 +305,27 @@ export default function AdminExemplars() {
                 <label htmlFor="ex-text">지운 결과 <span className="sub">— 직접 고칠 수 있습니다. 사람은 [갑]·[을], 회사는 [회사1] 처럼 바꿔 주세요.</span></label>
                 <textarea id="ex-text" className="draft-editor" style={{ minHeight: 420 }} value={text} onChange={(e) => { setText(e.target.value); setConfirmed(false); }} />
               </div>
-              <div className="ex-grid ex-grid-3">
+              <div className="ex-grid">
                 <div className="field">
-                  <label htmlFor="ex-slug2">상품</label>
+                  <label htmlFor="ex-slug2">상품 <span className="sub">{res.guess_slug === slug ? '— 본문을 보고 자동으로 골랐습니다' : ''}</span></label>
                   <select id="ex-slug2" value={slug} onChange={(e) => setSlug(e.target.value)}>
                     {PRODUCTS.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
                   </select>
                 </div>
-                <div className="field">
-                  <label htmlFor="ex-title2">제목 <span className="sub">(이름 등 개인정보 없이)</span></label>
-                  <input id="ex-title2" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="ex-note">메모 (선택) <span className="sub">— 어떤 점이 잘 쓰였는지</span></label>
-                  <input id="ex-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="예: 청구원인 구성이 깔끔함, 지연손해금 계산 예시" />
-                </div>
               </div>
+              <details className="ex-more">
+                <summary>제목·메모 적기 (선택 — 비워 두면 「{productName(slug)} 예시 n」)</summary>
+                <div className="ex-grid">
+                  <div className="field">
+                    <label htmlFor="ex-title2">제목</label>
+                    <input id="ex-title2" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="예: 대여금 — 분할 대여, 일부 변제" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="ex-note">메모 <span className="sub">— 어떤 점이 잘 쓰였는지</span></label>
+                    <input id="ex-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="예: 청구원인 구성이 깔끔함" />
+                  </div>
+                </div>
+              </details>
 
               <div className="action-row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
                 {st?.ai_enabled ? (
@@ -346,7 +341,7 @@ export default function AdminExemplars() {
                 본문에 의뢰인·상대방 등을 알아볼 수 있는 정보가 남아 있지 않음을 확인했습니다.{staff.name ? ` (확인자: ${staff.name})` : ''}
               </label>
               <div className="action-row">
-                <button className="btn btn-primary" disabled={busy || !confirmed || !title.trim() || leftovers.length > 0 || text.trim().length < 50} onClick={save}>저장</button>
+                <button className="btn btn-primary" disabled={busy || !confirmed || leftovers.length > 0 || text.trim().length < 50} onClick={save}>저장</button>
                 <button className="btn btn-ghost" disabled={busy} onClick={next}>{queue.length ? '이 파일 버리고 다음' : '버리기'}</button>
                 {queue.length > 0 && <button className="btn btn-ghost" disabled={busy} onClick={cancelAll}>모두 그만두기</button>}
               </div>
