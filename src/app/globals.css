@@ -570,7 +570,7 @@ details.faq summary:hover { color: var(--tag); }
   display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 16px; border: 1.5px dashed var(--line);
   border-radius: 10px; text-align: center; cursor: pointer; color: var(--ink-soft); font-weight: 600; font-size: .9rem; transition: border-color .2s, background .2s;
 }
-.dropzone:hover { border-color: var(--tag); background: #fffaf9; }
+.dropzone:hover, .dropzone.is-over { border-color: var(--tag); background: #fffaf9; }
 .dropzone small { font-weight: 500; color: var(--muted); font-size: .76rem; }
 .file-list { list-style: none; display: grid; gap: 6px; margin-top: 10px; }
 .file-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--mist); border-radius: 6px; font-size: .84rem; }
@@ -1593,3 +1593,7 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .ex-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--good-soft); color: var(--good); font-size: .76rem; font-weight: 700; }
 .ex-chip.ex-ai { background: #e8eefc; color: #2a4a9b; }
 .muted-row td { color: var(--muted); }
+.ex-queue { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; background: var(--mist); font-size: .86rem; }
+.ex-grid .field select, .ex-grid .field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.ex-grid-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.6fr); }
+@media (max-width: 760px) { .ex-grid-3 { grid-template-columns: 1fr; } }

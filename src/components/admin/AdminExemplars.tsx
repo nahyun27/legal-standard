@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, FileText, ShieldCheck, Sparkles, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, FileText, ShieldCheck, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { useStaff } from '@/components/admin/AdminShell';
 import { AdminHead } from '@/components/admin/ui';
 import { SERVICES } from '@/data/services';
@@ -21,6 +21,9 @@ interface Item {
 }
 interface Status { ai_enabled: boolean; chunk: number; max_chars: number; max_exemplars: number }
 interface DeidResult { text: string; report: Report; chunks: string[]; truncated: boolean }
+/** 여러 파일을 한 번에 올리면 지운 결과를 줄 세워 두고, 하나씩 확인·저장한다 */
+interface Queued { name: string; res: DeidResult }
+const baseName = (n: string) => n.replace(/\.[^.]+$/, '').slice(0, 60);
 
 const KIND: Record<string, string> = {
   rrn: '주민등록번호', phone: '전화번호', email: '이메일', card: '카드번호', account: '계좌번호', brn: '사업자등록번호',
@@ -54,7 +57,20 @@ export default function AdminExemplars() {
   const [note, setNote] = useState('');
   const [mode, setMode] = useState<'file' | 'paste'>('file');
   const [paste, setPaste] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [queue, setQueue] = useState<Queued[]>([]);
+  const [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [skipped, setSkipped] = useState<string[]>([]);
+
+  function addFiles(list: FileList | null) {
+    const picked = Array.from(list ?? []);
+    const ok = picked.filter((f) => /\.(hwpx|docx|pdf|txt)$/i.test(f.name));
+    setSkipped(picked.filter((f) => !ok.includes(f)).map((f) => f.name));
+    setFiles((prev) => [...prev, ...ok.filter((f) => !prev.some((p) => p.name === f.name && p.size === f.size))].slice(0, 30));
+  }
   const fileInput = useRef<HTMLInputElement>(null);
   const [res, setRes] = useState<DeidResult | null>(null);
   const [text, setText] = useState('');
@@ -88,24 +104,57 @@ export default function AdminExemplars() {
     return pats.filter(([, p]) => p.test(text)).map(([k]) => k);
   }, [res, text]);
 
-  function reset() {
-    setRes(null); setText(''); setFile(null); setPaste(''); setTitle(''); setNote(''); setAiUsed(false); setAiWarn([]); setConfirmed(false);
+  function show(q: Queued | null) {
+    setRes(q?.res ?? null); setText(q?.res.text ?? ''); setCurrent(q?.name ?? null);
+    setTitle(q && q.name !== '붙여넣은 본문' ? baseName(q.name) : ''); setNote(''); setAiUsed(false); setAiWarn([]); setConfirmed(false);
+  }
+
+  /** 지금 것을 끝내고(저장 또는 버림) 다음 파일로. 남은 게 없으면 처음 화면으로 */
+  function next() {
+    const [head, ...rest] = queue;
+    setQueue(rest);
+    show(head ?? null);
+    if (!head) {
+      setFiles([]); setPaste(''); setFailed([]);
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  }
+
+  function cancelAll() {
+    if (queue.length && !confirm(`확인하지 않은 파일 ${queue.length}개도 함께 버릴까요? (원본은 저장되지 않았습니다)`)) return;
+    setQueue([]); show(null); setFiles([]); setPaste(''); setFailed([]);
     if (fileInput.current) fileInput.current.value = '';
   }
 
   async function deidentify() {
-    setBusy(true); setError(null); setMsg(null);
-    try {
-      const fd = new FormData();
-      if (mode === 'file' && file) fd.append('file', file);
-      else fd.append('text', paste);
-      const r = await postForm<DeidResult>('/admin/exemplars/deidentify', fd);
-      setRes(r); setText(r.text); setAiUsed(false); setAiWarn([]); setConfirmed(false);
-      // 원본은 화면에서도 비운다
-      setPaste(''); setFile(null);
-      if (fileInput.current) fileInput.current.value = '';
-      if (!title && file) setTitle(file.name.replace(/\.[^.]+$/, '').slice(0, 60));
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    setBusy(true); setError(null); setMsg(null); setFailed([]);
+    const done: Queued[] = [];
+    const bad: { name: string; error: string }[] = [];
+    // 파일은 하나씩 차례로 보낸다(한 요청이 짧게 끝나도록, 실패한 파일만 따로 알리도록)
+    const jobs: { name: string; fd: FormData }[] = mode === 'file'
+      ? files.map((f) => { const fd = new FormData(); fd.append('file', f); return { name: f.name, fd }; })
+      : [{ name: '붙여넣은 본문', fd: (() => { const fd = new FormData(); fd.append('text', paste); return fd; })() }];
+    for (let i = 0; i < jobs.length; i++) {
+      if (jobs.length > 1) setProgress(`${i + 1} / ${jobs.length}`);
+      try {
+        done.push({ name: jobs[i].name, res: await postForm<DeidResult>('/admin/exemplars/deidentify', jobs[i].fd) });
+      } catch (e) {
+        bad.push({ name: jobs[i].name, error: (e as Error).message });
+      }
+    }
+    // 원본은 화면에서도 비운다
+    setPaste(''); setFiles([]); setSkipped([]);
+    if (fileInput.current) fileInput.current.value = '';
+    setFailed(bad); setProgress(null); setBusy(false);
+    const [head, ...rest] = done;
+    setQueue(rest);
+    if (head) {
+      show(head);
+      // 한 파일만 올렸고 제목을 미리 적었으면 그 제목을 쓴다
+      if (jobs.length === 1 && title.trim()) setTitle(title);
+    } else if (bad.length === 1) {
+      setError(`${bad[0].name}: ${bad[0].error}`); setFailed([]);
+    }
   }
 
   async function aiPass() {
@@ -137,8 +186,8 @@ export default function AdminExemplars() {
     setBusy(true); setError(null);
     try {
       await api<Item>('/admin/exemplars', { method: 'POST', body: JSON.stringify({ service_slug: slug, title: title.trim(), content: text, note: note.trim() || null, ai_used: aiUsed }) });
-      setMsg('예시 서면을 저장했습니다. 이 상품의 AI 초안을 만들 때 참고합니다.');
-      reset();
+      setMsg(queue.length ? `「${title.trim()}」을 저장했습니다. 다음 파일을 확인해 주세요 (남은 파일 ${queue.length}개).` : '예시 서면을 저장했습니다. 이 상품의 AI 초안을 만들 때 참고합니다.');
+      next();
       load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -178,6 +227,12 @@ export default function AdminExemplars() {
             <li className={confirmed ? 'now' : ''}>저장</li>
           </ol>
 
+          {failed.length > 0 && (
+            <div className="banner banner-warn" style={{ display: 'block', marginBottom: 12 }}>
+              <b>읽지 못한 파일 {failed.length}개</b>
+              <ul style={{ margin: '6px 0 0 18px' }}>{failed.map((f) => <li key={f.name}>{f.name} — {f.error}</li>)}</ul>
+            </div>
+          )}
           {!res ? (
             <>
               <div className="ex-grid">
@@ -198,8 +253,28 @@ export default function AdminExemplars() {
               </div>
               {mode === 'file' ? (
                 <div className="field">
-                  <input ref={fileInput} type="file" accept=".hwpx,.docx,.pdf,.txt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                  <span className="hint">HWPX·DOCX·PDF·TXT (15MB까지). HWP 는 한글에서 「다른 이름으로 저장 → HWPX」로 바꿔 올려 주세요. 스캔 PDF 는 글자를 읽을 수 없습니다.</span>
+                  <div className={`dropzone${dragOver ? ' is-over' : ''}`} role="button" tabIndex={0}
+                    onClick={() => fileInput.current?.click()}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.current?.click(); } }}
+                    onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)}
+                    onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}>
+                    <Upload size={18} /> 파일을 여기로 끌어 놓거나 눌러서 고르세요
+                    <small>여러 개 한 번에 · 30개까지 · HWPX·DOCX·PDF·TXT · 파일당 15MB</small>
+                  </div>
+                  <input ref={fileInput} type="file" multiple hidden accept=".hwpx,.docx,.pdf,.txt" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+                  {skipped.length > 0 && <p className="sub" style={{ color: 'var(--warn)' }}>올릴 수 없는 형식이라 뺐습니다: {skipped.join(', ')} — HWP 는 HWPX 로, DOC 는 DOCX 로 저장해 올려 주세요.</p>}
+                  {files.length > 0 && (
+                    <ul className="file-list">
+                      {files.map((f, i) => (
+                        <li key={`${f.name}-${i}`}>
+                          <span>{f.name}</span><small>{f.size < 1024 * 1024 ? `${Math.max(1, Math.round(f.size / 1024))}KB` : `${(f.size / 1024 / 1024).toFixed(1)}MB`}</small>
+                          <button type="button" aria-label={`${f.name} 빼기`} onClick={() => setFiles(files.filter((_, k) => k !== i))}><X size={14} /></button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {files.length > 1 && <span className="hint">모두 위에서 고른 상품으로 올라갑니다(확인할 때 파일마다 바꿀 수 있습니다). 제목은 파일 이름으로 채워집니다.</span>}
+                  <span className="hint">스캔한 PDF(사진처럼 된 PDF)는 글자를 읽을 수 없습니다. 구글 문서는 「다운로드 → DOCX」로 받아 올려 주세요.</span>
                 </div>
               ) : (
                 <div className="field">
@@ -207,14 +282,18 @@ export default function AdminExemplars() {
                 </div>
               )}
               <div className="action-row">
-                <button className="btn btn-primary" disabled={busy || !(mode === 'file' ? file : paste.trim().length >= 50)} onClick={deidentify}>
-                  <ShieldCheck size={15} /> {busy ? '처리 중…' : '개인정보 지우기'}
+                <button className="btn btn-primary" disabled={busy || !(mode === 'file' ? files.length : paste.trim().length >= 50)} onClick={deidentify}>
+                  <ShieldCheck size={15} /> {busy ? `처리 중…${progress ? ` ${progress}` : ''}` : '개인정보 지우기'}
                 </button>
                 <span className="sub">원본은 저장하지 않습니다. 결과를 확인한 뒤 저장해야 참고 자료로 쓰입니다.</span>
               </div>
             </>
           ) : (
             <>
+              <div className="ex-queue">
+                <span><FileText size={14} style={{ verticalAlign: -2 }} /> <b>{current}</b></span>
+                {queue.length > 0 && <span className="sub">다음 확인할 파일 {queue.length}개: {queue.map((q) => q.name).join(', ')}</span>}
+              </div>
               <div className="ex-report">
                 <b>지운 정보</b>
                 {res.report.names > 0 && <span className="ex-chip">사람 이름 {res.report.names}명</span>}
@@ -236,9 +315,15 @@ export default function AdminExemplars() {
                 <label htmlFor="ex-text">지운 결과 <span className="sub">— 직접 고칠 수 있습니다. 사람은 [갑]·[을], 회사는 [회사1] 처럼 바꿔 주세요.</span></label>
                 <textarea id="ex-text" className="draft-editor" style={{ minHeight: 420 }} value={text} onChange={(e) => { setText(e.target.value); setConfirmed(false); }} />
               </div>
-              <div className="ex-grid">
+              <div className="ex-grid ex-grid-3">
                 <div className="field">
-                  <label htmlFor="ex-title2">제목</label>
+                  <label htmlFor="ex-slug2">상품</label>
+                  <select id="ex-slug2" value={slug} onChange={(e) => setSlug(e.target.value)}>
+                    {PRODUCTS.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="ex-title2">제목 <span className="sub">(이름 등 개인정보 없이)</span></label>
                   <input id="ex-title2" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
                 </div>
                 <div className="field">
@@ -262,7 +347,8 @@ export default function AdminExemplars() {
               </label>
               <div className="action-row">
                 <button className="btn btn-primary" disabled={busy || !confirmed || !title.trim() || leftovers.length > 0 || text.trim().length < 50} onClick={save}>저장</button>
-                <button className="btn btn-ghost" disabled={busy} onClick={reset}>취소</button>
+                <button className="btn btn-ghost" disabled={busy} onClick={next}>{queue.length ? '이 파일 버리고 다음' : '버리기'}</button>
+                {queue.length > 0 && <button className="btn btn-ghost" disabled={busy} onClick={cancelAll}>모두 그만두기</button>}
               </div>
             </>
           )}
