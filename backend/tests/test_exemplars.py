@@ -143,3 +143,10 @@ def test_bulk_upload_goes_to_pending_then_approve(client, db, monkeypatch):
     assert [e.id for e in pick_exemplars(db, "payment-order")] == [ex_id]
     log = db.query(AuditLog).filter(AuditLog.action == "exemplar.upload").one()
     assert "홍길동" not in str(log.detail)
+
+
+def test_long_role_words_are_not_split():
+    out, _ = deidentify.regex_pass("고소인 홍길동\n피고소인 김철수\n피신청인 이영희는 출석하지 않았습니다. 피고소인 김철수는 부인하였습니다.")
+    for leaked in ("홍길동", "김철수", "이영희"):
+        assert leaked not in out, leaked
+    assert "피고소인" in out and "피신청인" in out
