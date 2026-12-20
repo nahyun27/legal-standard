@@ -247,6 +247,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     <div className="detail detail-page intake-layout">
     <div className="card intake-card">
       {/* 단계 표시 — 지나온 단계는 눌러서 돌아갈 수 있다 */}
+      <div className="intake-band">
       <ol className="intake-steps">
         {STEPS.map((label, i) => (
           <li key={label} className={i < step ? 'done' : i === step ? 'now' : ''}>
@@ -257,6 +258,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         ))}
       </ol>
       <div className="progress"><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
+      </div>
 
       {parentNo && <p className="notice" style={{ marginBottom: 16 }}>{parentNo} 사건의 정보로 채웠습니다. 바뀐 내용만 고쳐 주세요.</p>}
       <form key={step} className={`intake-step${step === 1 ? ' q-flow' : ''}`} onSubmit={(e) => {
@@ -500,7 +502,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
           {visibleQs.filter((q) => answered(q, d.answers[q.key])).map((q) => (
             // 새로 답한 줄은 미끄러져 들어오고, 답이 바뀌면 값이 한 번 반짝인다(key 를 값으로)
             <div key={q.key} className={step === 1 && qsOf(items[qi]).some((x) => x.key === q.key) ? 'is-cur' : ''} data-k={q.key}>
-              <dt>{q.summary ?? q.label}</dt><dd key={d.answers[q.key]}>{d.answers[q.key]}</dd>
+              <dt>{q.summary ?? q.label}</dt><dd key={d.answers[q.key]}>{d.answers[q.key].split(', ').filter((v) => v && v !== '기타:' && v !== '기타: ').map((v) => v.replace(/^기타: /, '')).join(' · ')}</dd>
             </div>
           ))}
           <div><dt>첨부 자료</dt><dd>{files.length ? `${files.length}개` : '—'}</dd></div>

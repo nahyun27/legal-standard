@@ -233,3 +233,30 @@ body::before {
 /* 배경 그라데이션 없음(2026-12 요청) — 단색 바탕 위에 유리 표면만 */
 body { background: #f5f6f9; }
 body::before { display: none; }
+
+/* 선택된 칩: 글래스 하이라이트·블러를 빼서 채움이 테두리에 딱 맞게 */
+.opt-chip.on, .opt-chip.on:hover { box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-color: var(--ink); background: var(--ink); }
+
+/* 오른쪽 패널의 바깥 칸은 배경 없이: 안쪽 카드만 둥근 배경을 갖는다 */
+aside.price-panel { background: transparent; box-shadow: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* 푸터는 더 짙은 남색, 선택된 칩은 한 톤 밝은 남색 */
+.footer { background: #0c1630; }
+.footer-top { border-bottom-color: #1c2847; }
+.opt-chip.on, .opt-chip.on:hover { background: #2b4c8c; border-color: #2b4c8c; }
+
+/* 문진: 헤더·오른쪽 요약은 제자리, 설문만 아래로 이어진다 */
+@media (min-width: 961px) {
+  .intake-layout { min-height: calc(100vh - 72px); align-items: start; }
+  .intake-layout > aside.price-panel { position: sticky; top: 88px; max-height: calc(100vh - 104px); overflow-y: auto; scrollbar-width: thin; }
+  .q-flow { padding-bottom: 40vh; }
+}
+
+/* 실시간 요약: 강조 줄이 잘리지 않게 안쪽 여백, 여러 개 고른 값은 왼쪽 정렬로 보기 좋게 */
+.live-sum > div { margin: 0; padding: 8px 10px; align-items: flex-start; }
+.live-sum dd { max-width: 64%; text-align: right; line-height: 1.55; word-break: keep-all; }
+
+/* 문진 단계 표시: 헤더 아래 띠로 고정 */
+.intake-band { position: sticky; top: 56px; z-index: 20; margin: -26px -28px 18px; padding: 18px 28px 2px; background: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-bottom: 1px solid rgba(20, 33, 61, .06); }
+.intake-band .progress { margin-bottom: 14px; }
+@media (max-width: 560px) { .intake-band { margin: -20px -16px 14px; padding: 14px 16px 2px; } }
