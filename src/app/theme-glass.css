@@ -152,3 +152,84 @@ a.card:hover, .journey-row:hover, .pt-card:hover { box-shadow: var(--glass-shado
 /* ── 주요 버튼: 네이비 면 + 흰 글자(금색은 가격·강조에만) ─── */
 .btn-primary { background: #1f3a6e; color: #fff; box-shadow: 0 4px 12px -6px rgba(31, 58, 110, .5); }
 .btn-primary:hover { background: #284a88; color: #fff; box-shadow: 0 8px 18px -8px rgba(31, 58, 110, .55); }
+
+/* ── 세련된 유리(2026-12 다듬기) ─────────────────────────────
+   과하지 않게: 표면은 살짝만 비치고(72%), 대신 번짐·채도로 깊이를 주며
+   윗면에 얇은 빛 반사선, 바깥엔 아주 옅은 테두리만 둔다. 글자 대비는 그대로. */
+:root {
+  --glass: rgba(255, 255, 255, .72);
+  --glass-strong: rgba(255, 255, 255, .9);
+  --glass-line: rgba(255, 255, 255, .65);
+  --glass-blur: blur(18px) saturate(150%);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .85),
+    0 0 0 1px rgba(20, 36, 74, .06),
+    0 10px 30px -18px rgba(20, 36, 74, .22);
+  --glass-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 0 0 1px rgba(20, 36, 74, .1),
+    0 18px 40px -20px rgba(20, 36, 74, .3);
+}
+/* 유리가 비칠 배경 — 네이비·금빛 번짐을 옅게 세 군데 */
+body::before {
+  background:
+    radial-gradient(55vmax 38vmax at 8% -4%, rgba(120, 145, 205, .22), transparent 70%),
+    radial-gradient(45vmax 32vmax at 100% 12%, rgba(210, 182, 120, .16), transparent 70%),
+    radial-gradient(50vmax 36vmax at 50% 105%, rgba(140, 160, 215, .14), transparent 70%);
+}
+.header {
+  background: rgba(255, 255, 255, .62);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .7), 0 8px 28px -22px rgba(20, 36, 74, .35);
+  border-bottom: 1px solid rgba(20, 36, 74, .06);
+}
+.header.scrolled { background: rgba(255, 255, 255, .78); }
+.mega-panel {
+  background: rgba(255, 255, 255, .82); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border-top: 1px solid rgba(255, 255, 255, .7);
+}
+/* 가격표·문진 카드처럼 읽을 게 많은 곳은 조금 더 불투명하게 */
+.price-panel-tag, .intake-card, .price-panel, .sum-list { --glass: rgba(255, 255, 255, .86); }
+.intake-card, .price-panel { background: var(--glass); }
+.seg-tabs { background: rgba(255, 255, 255, .55); }
+.seg-tabs button.on { background: rgba(255, 255, 255, .95); box-shadow: inset 0 1px 0 #fff, 0 4px 14px -8px rgba(20, 36, 74, .35); }
+.opt-chip { background: rgba(255, 255, 255, .62); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8); }
+.btn-ghost { background: rgba(255, 255, 255, .7); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 1px rgba(20, 36, 74, .08); border-color: transparent; }
+.btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 6px 16px -8px rgba(31, 58, 110, .55); }
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: rgba(255, 255, 255, .96); --glass-strong: #fff; }
+}
+
+/* ── 유리가 "보이게"(2026-12 2차) ───────────────────────────
+   비칠 거리가 있어야 유리로 보인다: 네이비·금빛 번짐을 또렷하게 깔고,
+   카드는 반투명(58%) + 강한 번짐 + 흰 테두리·윗면 반사선으로 서리 낀 유리처럼. */
+:root {
+  --glass: rgba(255, 255, 255, .58);
+  --glass-strong: rgba(255, 255, 255, .78);
+  --glass-line: rgba(255, 255, 255, .75);
+  --glass-blur: blur(22px) saturate(170%);
+}
+body { background: #eef1f8; }
+body::before {
+  background:
+    radial-gradient(38vmax 30vmax at 6% 8%, rgba(70, 105, 190, .38), transparent 68%),
+    radial-gradient(34vmax 26vmax at 96% 6%, rgba(214, 178, 108, .40), transparent 68%),
+    radial-gradient(40vmax 30vmax at 78% 62%, rgba(120, 140, 220, .30), transparent 70%),
+    radial-gradient(36vmax 28vmax at 14% 88%, rgba(205, 170, 110, .28), transparent 70%);
+  filter: blur(10px);
+}
+.band-mist, .band { background: transparent; }
+.card, .detail-block, .principle, .pt-card, .track-card, .faq-list, .trust-seal, .seg-tabs, .stat-chips > div, .auth-card {
+  border: 1px solid var(--glass-line);
+}
+.swingtag, .price-panel-tag {
+  background: rgba(255, 255, 255, .62);
+  border: 1px solid rgba(255, 255, 255, .8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 24px 50px -26px rgba(20, 36, 74, .45);
+}
+.header { background: rgba(255, 255, 255, .5); }
+/* 읽을 게 많은 문진·가격 패널은 조금 더 불투명 */
+.intake-card, .price-panel, .price-panel-tag { --glass: rgba(255, 255, 255, .8); }
+
+/* 배경 그라데이션 없음(2026-12 요청) — 단색 바탕 위에 유리 표면만 */
+body { background: #f5f6f9; }
+body::before { display: none; }

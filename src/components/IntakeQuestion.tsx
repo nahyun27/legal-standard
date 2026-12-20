@@ -75,7 +75,7 @@ export default function IntakeQuestion({ q, value, onChange }: { q: Question; va
       {q.hint && <span className="hint q-hint">{q.hint}</span>}
       {control}
       {otherOn && (
-        <input className="other-input" aria-label={`${q.label} — 기타 내용`} value={otherText ?? ''} onChange={(e) => setOther(e.target.value)} placeholder="직접 적어 주세요" maxLength={200} autoFocus={!otherText} />
+        <input className="other-input" aria-label={`${q.label}: 기타 내용`} value={otherText ?? ''} onChange={(e) => setOther(e.target.value)} placeholder="직접 적어 주세요" maxLength={200} autoFocus={!otherText} />
       )}
       {q.unknown && (
         <button type="button" className={`opt-chip opt-unknown${isUnknown ? ' on' : ''}`} aria-pressed={isUnknown} onClick={() => onChange(isUnknown ? '' : q.unknown!)}>

@@ -52,8 +52,8 @@ export const INTAKE_QUESTIONS: Record<string, Question[]> = {
   'certified-letter': [
     { key: 'cause', label: '받을 돈의 원인', type: 'choice', required: true, options: MONEY_CAUSE },
     { key: 'installments', summary: '나눠 건넴', label: '여러 번에 나눠 건넸나요?', type: 'choice', required: true,
-      options: ['한 번에 건넸어요', '여러 번 — 날짜별 금액을 알아요', '여러 번 — 정확한 내역은 몰라요'] },
-    { key: 'installment_detail', summary: '날짜별 금액', required: true, label: '건넨 날짜와 금액', type: 'textarea', showIf: { key: 'installments', in: ['여러 번 — 날짜별 금액을 알아요'] },
+      options: ['한 번에 건넸어요', '여러 번: 날짜별 금액을 알아요', '여러 번: 정확한 내역은 몰라요'] },
+    { key: 'installment_detail', summary: '날짜별 금액', required: true, label: '건넨 날짜와 금액', type: 'textarea', showIf: { key: 'installments', in: ['여러 번: 날짜별 금액을 알아요'] },
       placeholder: '예: 2025. 3. 2. 300만 원 / 2025. 4. 10. 200만 원', hint: '한 줄에 한 번씩 적어 주세요.' },
     { key: 'arose_on', label: '돈을 건넨(거래한) 날', type: 'date', required: true, unknown: '기억나지 않아요',
       showIf: { key: 'installments', in: ['한 번에 건넸어요'] }, hint: '정확하지 않으면 "기억나지 않아요"를 누르고 아래 경위에 대략 적어 주세요.' },

@@ -20,7 +20,7 @@ export const SERVICES: Service[] = [
     summary: '대여금 독촉, 보증금 반환 요구, 계약 해지 통보처럼 분쟁을 시작할 때 보내는 첫 공식 문서입니다.',
     tracks: [
       { kind: 'self', label: '서면만 받기', note: '작성·검토 + 발송 안내', amount: 110_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', note: '법무법인 명의·주소로 발송 — 내 주소는 적지 않아도 됩니다', amount: 220_000, retainer: true },
+      { kind: 'atty', label: '변호사에게 맡기기', note: '법무법인 명의·주소로 보내서 내 주소는 적지 않아도 됩니다', amount: 220_000, retainer: true },
     ],
     chips: ['2영업일 안에 완성', '1회 수정 포함'],
     includes: ['온라인 문진으로 사실관계 정리', '내용증명 작성', '변호사 검토', '1회 수정'],

@@ -1674,3 +1674,27 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .live-sum dt { font-size: .84rem; }
 .live-sum dd { font-size: .88rem; line-height: 1.5; }
 .form-actions { margin-top: 32px; }
+
+/* 사건 내용 — 스크롤로 이어지는 질문(답하면 다음 질문이 아래에 열림) */
+.q-flow .q-progress { display: flex; align-items: center; gap: 12px; padding: 10px 0 12px; margin-bottom: 8px;
+  background: linear-gradient(rgba(255,255,255,.96), rgba(255,255,255,.85)); backdrop-filter: blur(8px); }
+.q-flow .q-progress span { font-size: .78rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.q-flow .q-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.q-flow .q-bar i { display: block; height: 100%; background: var(--sky, #1f376e); transition: width .35s var(--ease-out, ease); }
+.q-block { padding: 26px 0; border-bottom: 1px solid var(--line); animation: qRise .4s var(--ease-out, ease) both; scroll-margin-top: 140px; }
+.q-block:last-child { border-bottom: 0; }
+.q-block.is-done { opacity: .62; transition: opacity .2s; }
+.q-block.is-done:hover, .q-block.is-done:focus-within { opacity: 1; }
+.q-block .field { margin-bottom: 0; }
+.q-block .field > label { font-size: 1.18rem; font-weight: 700; line-height: 1.45; margin-bottom: 12px; display: block; }
+.q-block.is-done .field > label { font-size: 1rem; }
+.q-block > div + div { margin-top: 24px; }
+.q-block > div + div .field > label, .q-block .field + .field > label { font-size: 1.02rem; }
+.q-block .hint { display: block; font-size: .86rem; line-height: 1.65; color: var(--ink-soft); margin-top: 8px; }
+.q-block .field > label + .hint { margin: -4px 0 14px; }
+.q-block .opt-chips { gap: 10px; }
+.q-ok { margin-top: 18px; padding: 9px 22px; }
+@keyframes qRise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .q-block { animation: none; } }
+@media (max-width: 900px) { .q-flow .q-progress { top: 56px; } }
+.q-group { font-size: .78rem; font-weight: 700; letter-spacing: .02em; color: var(--tag); margin: 0 0 14px; }
