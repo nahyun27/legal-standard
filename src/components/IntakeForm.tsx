@@ -61,6 +61,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   const [qIdx, setQIdx] = useState(0);
   // 답한 질문은 한 줄로 접힌다 — 눌러서 다시 펼친 묶음
   const [openIdx, setOpenIdx] = useState<number | null>(null);
+  const [sheet, setSheet] = useState(false);
   const router = useRouter();
   const { user, ready } = useAuth();
   const [d, setD] = useState<Draft>(EMPTY);
@@ -263,6 +264,16 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     const row = sumRef.current?.querySelector<HTMLElement>(`[data-k="${curKey}"]`);
     if (row && sumRef.current) sumRef.current.scrollTo({ top: row.offsetTop - sumRef.current.offsetTop - 40, behavior: 'smooth' });
   }, [curKey, curAnswer]);
+  // 요약 줄을 누르면 그 질문으로 가서 펼친다
+  const jumpTo = (key: string) => {
+    if (step !== 1) return;
+    const i = items.findIndex((id) => id === key || qsOf(id).some((q) => q.key === key));
+    if (i < 0 || i > qi) return;
+    setSheet(false);
+    if (i < qi) setOpenIdx(i);
+    setTimeout(() => document.querySelector(`[data-qi="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+  };
+  const allDone = step === 1 && qi === items.length - 1 && items.every(itemOk);
   const advance = (from: number) => { setOpenIdx(null); setQIdx((cur) => Math.max(cur, from + 1)); };
   const groupTitle = (id: string) => id.replace(/#\d+$/, '').split(':').slice(2).join(':');
   const titleOf = (id: string) =>
@@ -284,7 +295,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     <div className="detail detail-page intake-layout">
     <div className="card intake-card">
       {/* 단계 표시 — 지나온 단계는 눌러서 돌아갈 수 있다 */}
-      <div className="intake-band">
+      <div className={`intake-band${allDone ? ' is-done' : ''}`}>
       <ol className="intake-steps">
         {STEPS.map((label, i) => (
           <li key={label} className={i < step ? 'done' : i === step ? 'now' : ''}>
@@ -294,7 +305,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
           </li>
         ))}
       </ol>
-      <p className="band-now"><b>{step + 1}/{STEPS.length}</b> {STEPS[step]}{step === 1 && <span> · {pct}% 작성</span>}</p>
+      <p className="band-now"><b>{step + 1}/{STEPS.length}</b> {STEPS[step]}{step === 1 && <span> · {allDone ? '모두 작성했어요' : `${pct}% 작성`}</span>}</p>
       <div className="progress"><span style={{ width: `${((step + (step === 1 ? pct / 100 : 1)) / STEPS.length) * 100}%` }} /></div>
       </div>
 
@@ -521,7 +532,9 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         )}
       </form>
     </div>
-    <aside className="price-panel intake-summary">
+    {sheet && <div className="sheet-dim" onClick={() => setSheet(false)} />}
+    <aside className={`price-panel intake-summary${sheet ? ' is-sheet' : ''}`}>
+      {sheet && <button type="button" className="sheet-close" onClick={() => setSheet(false)} aria-label="요약 닫기">닫기</button>}
       <div className="detail-block">
         <span className="eyebrow" style={{ marginBottom: 6 }}>작성 진행 상황</span>
         <h3>{serviceTitle(service)}</h3>
@@ -540,16 +553,18 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
             );
           })}
         </ol>
-        <span className="eyebrow" style={{ marginBottom: 0 }}>실시간 요약</span>
+        <span className="eyebrow" style={{ marginBottom: 0 }}>실시간 요약</span>{step === 1 && <span className="sum-tip">줄을 누르면 그 질문으로 가서 고칠 수 있어요</span>}
         <dl className="sum-list live-sum" ref={sumRef}>
           {options.length > 1 && <div><dt>{optionTitle(service)}</dt><dd>{track?.label ?? '—'}</dd></div>}
           {service.unitCount && <div><dt>{service.unitCount.label}</dt><dd>{units}개</dd></div>}
           <div><dt>의뢰인</dt><dd>{d.clientName || '—'}</dd></div>
           <div><dt>상대방</dt><dd>{d.opponent || '—'}</dd></div>
-          {(service.claimRequired || d.amount) && <div><dt>청구 금액</dt><dd>{digits(d.amount) ? koreanMoney(Number(digits(d.amount))) : '—'}</dd></div>}
+          {(service.claimRequired || d.amount) && <div data-k="@amount" className={step === 1 ? 'can-jump' : ''} onClick={() => jumpTo('@amount')}><dt>청구 금액</dt><dd>{digits(d.amount) ? koreanMoney(Number(digits(d.amount))) : '—'}</dd></div>}
           {visibleQs.filter((q) => answered(q, d.answers[q.key])).map((q) => (
             // 새로 답한 줄은 미끄러져 들어오고, 답이 바뀌면 값이 한 번 반짝인다(key 를 값으로)
-            <div key={q.key} className={step === 1 && qsOf(items[qi]).some((x) => x.key === q.key) ? 'is-cur' : ''} data-k={q.key}>
+            <div key={q.key} className={`${step === 1 && qsOf(items[qi]).some((x) => x.key === q.key) ? 'is-cur' : ''}${step === 1 ? ' can-jump' : ''}`} data-k={q.key}
+              role={step === 1 ? 'button' : undefined} tabIndex={step === 1 ? 0 : undefined} title={step === 1 ? '눌러서 고치기' : undefined}
+              onClick={() => jumpTo(q.key)} onKeyDown={(e) => { if (e.key === 'Enter') jumpTo(q.key); }}>
               <dt>{q.summary ?? q.label}</dt><dd key={d.answers[q.key]}>{d.answers[q.key].split(', ').filter((v) => v && v !== '기타:' && v !== '기타: ').map((v) => fmtDate(v.replace(/^기타: /, ''))).join(' · ')}</dd>
             </div>
           ))}
@@ -567,7 +582,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     {/* 모바일: 요약은 문진 아래로 내리고, 가격은 하단 띠로 늘 보여 준다 */}
     <div className="intake-mbar">
       <span>{isQuote ? '수임료' : step === 3 && quote ? '결제 총액' : '정찰가'} <b>{isQuote ? '개별 견적' : step === 3 && quote ? won(quote.total) : track ? won(unitFee(track.amount, units)) : priceText(service)}</b></span>
-      <button type="button" onClick={() => document.querySelector('.intake-summary')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>요약 보기</button>
+      <button type="button" onClick={() => setSheet(true)}>요약 보기</button>
     </div>
     </div>
   );

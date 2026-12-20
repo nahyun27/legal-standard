@@ -312,3 +312,44 @@ aside.price-panel { background: transparent; box-shadow: none; border: 0; backdr
 .date-row .date-quick { min-height: 40px; padding: 8px 14px; }
 .unknown-row { margin-top: 8px; }
 .unknown-row .opt-unknown { min-height: 36px; }
+
+/* 4단계: 요약에서 바로 고치기·모바일 요약 시트·완료 표시 */
+.live-sum > div.can-jump { cursor: pointer; border-radius: 10px; transition: background .15s; }
+.live-sum > div.can-jump:hover, .live-sum > div.can-jump:focus-visible { background: #eef2fa; outline: none; }
+.live-sum > div.can-jump:hover dt::after { content: ' · 고치기'; color: #2b4c8c; font-weight: 600; }
+.intake-band.is-done .progress > span, .intake-band.is-done .progress > div { background: #1f8a5b; }
+.intake-band.is-done .band-now span { color: #1f8a5b; font-weight: 700; }
+.sheet-dim, .sheet-close { display: none; }
+@media (max-width: 900px) {
+  .sheet-dim { display: block; position: fixed; inset: 0; background: rgba(12, 22, 48, .45); z-index: 70; }
+  .intake-layout aside.price-panel.is-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; max-height: 78vh; overflow-y: auto;
+    background: #fff; border-radius: 20px 20px 0 0; padding: 14px 18px 24px; box-shadow: 0 -10px 30px rgba(12,22,48,.2); animation: sheetUp .22s ease-out; }
+  .is-sheet .sheet-close { display: block; margin: 0 0 6px auto; background: none; border: 0; color: #2b4c8c; font-weight: 700; padding: 6px 4px; }
+  .is-sheet .price-panel-trust { display: none; }
+}
+@keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 900px) {
+  .is-sheet .detail-block { border: 0; box-shadow: none; padding: 0; background: none; }
+  .is-sheet .live-sum { max-height: none; overflow: visible; }
+  .is-sheet .sheet-close { position: sticky; top: 0; margin: 0 0 4px auto; }
+  .intake-layout aside.price-panel.is-sheet { padding-top: 6px; }
+}
+@media (max-width: 900px) {
+  .sheet-dim { z-index: 90; }
+  .intake-layout aside.price-panel.is-sheet { z-index: 91; max-height: 82vh; padding: 0 20px calc(20px + env(safe-area-inset-bottom)); }
+  .is-sheet::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 4px; background: #d5dae4; margin: 10px auto 0; }
+  .is-sheet .sheet-close { position: sticky; top: 0; z-index: 2; margin: 0 -20px 0; width: calc(100% + 40px); text-align: right; padding: 10px 20px; background: #fff; }
+  .is-sheet .detail-block > .eyebrow:first-child { display: none; }
+  .is-sheet .detail-block h3 { margin: -38px 0 10px; font-size: 1.1rem; }
+  .is-sheet .live-sum > div { padding: 10px 4px; border-bottom: 1px solid #eef0f4; border-radius: 0; }
+  .is-sheet .live-sum dt, .is-sheet .live-sum dd { font-size: .92rem; }
+  .is-sheet .sum-total { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); background: #fff; padding: 12px 0; margin-top: 4px; }
+  .is-sheet .autosave, .is-sheet .sum-total + .sub { display: none; }
+}
+.sum-tip { display: block; font-size: .78rem; color: var(--ink-soft); margin-top: 2px; }
+@media (max-width: 900px) {
+  .is-sheet .detail-block h3 { margin: 0 0 8px; }
+  .is-sheet .sheet-close { padding: 4px 20px 0; }
+  body:has(.is-sheet) .intake-mbar { display: none; }
+}
+@media (max-width: 900px) { .intake-layout aside.price-panel.is-sheet { margin: 0 !important; bottom: 0 !important; top: auto !important; } }
