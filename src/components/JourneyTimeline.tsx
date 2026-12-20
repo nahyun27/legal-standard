@@ -19,7 +19,7 @@ export default function JourneyTimeline({ journey }: { journey: Journey }) {
   const [on, setOn] = useState<boolean[]>(() => steps.map((_, i) => i < journey.baseCaseSteps));
   const [track, setTrack] = useState<TrackKind>('self');
 
-  const active = steps.filter((_, i) => on[i]);
+  const active = steps.filter((st, i) => on[i] && !st.soon);
   const ranges = active.map((s) => amountRange(s.service, track));
   const lo = ranges.reduce((a, r) => a + (r?.[0] ?? 0), 0);
   const hi = ranges.reduce((a, r) => a + (r?.[1] ?? 0), 0);
@@ -41,7 +41,7 @@ export default function JourneyTimeline({ journey }: { journey: Journey }) {
         const optional = i >= journey.baseCaseSteps;
         const priced = amountRange(s.service, track) !== null;
         return (
-          <div key={s.serviceSlug} className={`jstep${optional ? ' optional' : ''}${on[i] ? ' on' : ''}`} style={{ '--i': i } as React.CSSProperties}>
+          <div key={s.serviceSlug} className={`jstep${optional ? ' optional' : ''}${on[i] && !s.soon ? ' on' : ''}${s.soon ? ' soon' : ''}`} style={{ '--i': i } as React.CSSProperties}>
             <span className={`n${optional ? ' opt' : ''}`}>{i + 1}</span>
             <span className="t">
               {optional && s.trigger && <span className="trigger">{glossed(s.trigger)}</span>}
@@ -49,8 +49,8 @@ export default function JourneyTimeline({ journey }: { journey: Journey }) {
               {s.service.turnaround && <small>{s.service.turnaround}</small>}
             </span>
             <span className="pr">
-              {optional && priced ? '+' : ''}{priceText(s.service, track)}
-              {optional && (
+              {s.soon ? <span className="soon-badge">준비 중</span> : <>{optional && priced ? '+' : ''}{priceText(s.service, track)}</>}
+              {optional && !s.soon && (
                 <label className="switch" title="이 단계까지 가는 경우를 총액에 포함">
                   <input
                     type="checkbox"
@@ -73,7 +73,7 @@ export default function JourneyTimeline({ journey }: { journey: Journey }) {
         </b>
       </div>
       <p className="jmeta">
-        VAT·실비 별도{steps.length > journey.baseCaseSteps && ' · 스위치를 켜면 그 단계까지 갈 때의 총액을 계산합니다'}
+        부가세 포함 · 실비 별도{steps.length > journey.baseCaseSteps && ' · 스위치를 켜면 그 단계까지 갈 때의 총액을 계산합니다'}
       </p>
     </div>
   );

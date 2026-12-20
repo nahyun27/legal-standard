@@ -6,10 +6,11 @@ import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { FIRM } from '@/lib/site';
+import { AREA_LABEL, LAUNCH_MENU, SERVICES } from '@/data/services';
 
 const NAV = [
-  { href: '/diagnosis', label: '내 상황 확인' },
-  { href: '/services', label: '서비스·가격' },
+  // { href: '/diagnosis', label: '내 상황 확인' }, — 2026-12 잠시 숨김(페이지는 그대로 둠)
+  { href: '/services', label: '서비스' },
   { href: '/journeys', label: '단계별 총비용' },
   { href: '/process', label: '이용 방법' },
   { href: '/about', label: '소개' },
@@ -38,11 +39,35 @@ export default function Header() {
           {FIRM.brand} <small>by {FIRM.name}</small>
         </Link>
         <nav className={`nav${open ? ' open' : ''}`}>
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={pathname.startsWith(n.href) ? 'page' : undefined}>
-              {n.label}
-            </Link>
-          ))}
+          {NAV.map((n) =>
+            n.href === '/services' ? (
+              <div key={n.href} className="nav-mega">
+                <Link href={n.href} aria-current={pathname.startsWith(n.href) ? 'page' : undefined} aria-haspopup="true">
+                  {n.label}
+                </Link>
+                {/* 호버하면 민사·가사·형사 상품이 바로 보인다(모바일 메뉴에서는 분야 링크만) */}
+                <div className="mega-panel">
+                  <div className="container mega-grid">
+                    {LAUNCH_MENU.map((col) => (
+                      <div key={col.area} className="mega-col">
+                        <Link href={`/services?area=${col.area}`} className="mega-area">{AREA_LABEL[col.area]}</Link>
+                        <ul>
+                          {col.slugs.map((slug) => {
+                            const s = SERVICES.find((x) => x.slug === slug);
+                            return s ? <li key={slug}><Link href={`/services/${slug}`}>{s.name}</Link></li> : null;
+                          })}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <Link key={n.href} href={n.href} aria-current={pathname.startsWith(n.href) ? 'page' : undefined}>
+                {n.label}
+              </Link>
+            ),
+          )}
         </nav>
         <div className="header-cta">
           {/* 로그인 확인 전에는 자리만 잡아 두어 버튼이 바뀌며 깜빡이지 않게 한다 */}

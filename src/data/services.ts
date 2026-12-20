@@ -1,14 +1,15 @@
 import type { Area, PrepKey, Service, Track, TrackKind } from './types';
 
 /**
- * 상품·정찰가(VAT 별도). 구성과 가격은 의뢰인 시안 v6 을 따른다 — v6 신규 상품(가사·행정·가압류·증거보전)은
+ * 상품·정찰가(부가세 포함 총액 — 2026-12 변호사 확정. 공급가·부가세 내역은 결제 화면과 수임약정서에 나눠 보여 준다). 구성과 가격은 의뢰인 시안 v6 을 따른다 — v6 신규 상품(가사·행정·가압류·증거보전)은
  * 가격 확정 전이라 price: tbd + offered(제공 방식)로만 두고 접수는 열지 않는다(시안의 회색 제안가는 싣지 않는다).
  * 대부분의 상품은 두 방식의 가격을 함께 공개한다 — 서면만 받기(self, 본인 이름으로 제출) / 변호사에게 맡기기(atty, 변호사 명의).
  * 접수 가능한(stage: 'pilot') 상품의 가격은 백엔드 catalog.py 와 같아야 한다(tests/test_catalog.py 가 대조).
  * 가격 한 줄은 `{ kind: …, label: …, amount: … }` 형식을 지킬 것 — 테스트가 이 형식으로 읽는다.
  */
 
-const APPEAR = { label: '변론기일 출석', per: '기일 1회당', options: [{ label: '수도권', amount: 700_000 }, { label: '비수도권', amount: 970_000 }] };
+const APPEAR = { label: '변론기일 출석', per: '기일 1회당', options: [{ label: '출석 1회', amount: 770_000 }] };
+const MEDIATE = { label: '조정기일 출석', per: '기일 1회당', options: [{ label: '출석 1회', amount: 770_000 }] };
 
 export const SERVICES: Service[] = [
   // ── 민사 ─────────────────────────────────────────────────────
@@ -18,13 +19,12 @@ export const SERVICES: Service[] = [
     name: '내용증명 발송',
     summary: '대여금 독촉, 보증금 반환 요구, 계약 해지 통보처럼 분쟁을 시작할 때 보내는 첫 공식 문서입니다.',
     tracks: [
-      { kind: 'self', label: '서면만 받기', note: '작성·검토 + 발송 안내', amount: 55_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', note: '법무법인 명의·주소로 발송 — 내 주소는 적지 않아도 됩니다', amount: 450_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', note: '작성·검토 + 발송 안내', amount: 110_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', note: '법무법인 명의·주소로 발송 — 내 주소는 적지 않아도 됩니다', amount: 220_000, retainer: true },
     ],
     chips: ['2영업일 안에 완성', '1회 수정 포함'],
     includes: ['온라인 문진으로 사실관계 정리', '내용증명 작성', '변호사 검토', '1회 수정'],
     excludes: ['상대방과의 협상·통화', '발송 이후 소송 절차(다음 단계 상품)'],
-    costs: ['내용증명 우편 발송비'],
     turnaround: '2영업일 안에 완성',
     claimRequired: true,
     next: [{ slug: 'payment-order', when: '기한 내 지급하지 않으면' }],
@@ -38,8 +38,8 @@ export const SERVICES: Service[] = [
     summary: '차용증이나 거래 내역이 있는 돈을 재판 없이 받을 수 있게 하는 법원 절차입니다.',
     tag: '여정 상품',
     tracks: [
-      { kind: 'self', label: '서면만 받기', note: '신청서 + 전자소송 안내', amount: 150_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', note: '제출·송달·보정 대응', amount: 250_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', note: '신청서 + 전자소송 안내', amount: 110_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', note: '제출·송달·보정 대응', amount: 330_000, retainer: true },
     ],
     chips: ['3영업일 안에 완성', '이의 시 소송 가격 미리 공개'],
     includes: ['지급명령 신청서 작성', '변호사 검토', '보정명령 1회 대응'],
@@ -62,10 +62,9 @@ export const SERVICES: Service[] = [
     summary: '보증금을 돌려받지 못한 채 이사해야 할 때, 대항력과 우선변제권을 지키기 위해 신청합니다.',
     tracks: [
       { kind: 'self', label: '서면만 받기', amount: 110_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 220_000, retainer: true },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 330_000, retainer: true },
     ],
     chips: ['3영업일 안에 완성', '보증금 돌려받기 단계와 연결'],
-    costs: ['인지대', '송달료', '등기촉탁 수수료'],
     turnaround: '3영업일 안에 완성',
     next: [{ slug: 'payment-order', when: '그래도 보증금을 돌려주지 않으면' }],
     prep: 'lease',
@@ -79,8 +78,8 @@ export const SERVICES: Service[] = [
     summary: '지급명령에 이의가 들어왔거나 처음부터 소송으로 가야 할 때 쓰는 소장입니다. 전자소송으로 진행합니다.',
     tag: '여정 상품',
     tracks: [
-      { kind: 'self', label: '서면만 받기', note: '소장 + 진행 안내', amount: 300_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', note: '서면·절차 수행, 기일은 본인 출석', amount: 680_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', note: '소장 + 진행 안내', amount: 330_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', note: '서면·절차 수행, 기일은 본인 출석', amount: 748_000, retainer: true },
     ],
     addons: [APPEAR],
     chips: ['5영업일 안에 완성', '출석이 필요 없는 사건이면 추가 비용 없음'],
@@ -97,8 +96,8 @@ export const SERVICES: Service[] = [
     name: '답변서 · 준비서면',
     summary: '소장이나 지급명령을 받았을 때 피고 쪽에서 내는 대응 서면입니다.',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 300_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 680_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', amount: 330_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 748_000, retainer: true },
     ],
     addons: [APPEAR],
     chips: ['5영업일 안에 완성'],
@@ -113,8 +112,8 @@ export const SERVICES: Service[] = [
     summary: '판결이나 지급명령을 받은 뒤에도 돈을 주지 않을 때, 상대방의 예금·급여에서 받아 내는 절차입니다.',
     tag: '집행',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 110_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 220_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', amount: 121_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 242_000, retainer: true },
     ],
     chips: ['3영업일 안에 완성', '재산조회와 함께 신청 가능'],
     costs: ['인지대', '송달료'],
@@ -130,8 +129,8 @@ export const SERVICES: Service[] = [
     summary: '채무자에게 법원에 재산 목록을 내라고 명하게 하는 절차입니다.',
     tag: '집행',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 80_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 180_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', amount: 88_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 198_000, retainer: true },
     ],
     chips: ['3영업일 안에 완성'],
     costs: ['인지대', '송달료'],
@@ -146,8 +145,8 @@ export const SERVICES: Service[] = [
     summary: '갚지 않는 채무자를 법원의 채무불이행자명부에 올리는 절차입니다.',
     tag: '집행',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 80_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 180_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', amount: 88_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 198_000, retainer: true },
     ],
     chips: ['3영업일 안에 완성'],
     costs: ['인지대', '송달료'],
@@ -162,8 +161,8 @@ export const SERVICES: Service[] = [
     summary: '법원을 통해 채무자 명의의 예금·부동산·자동차 같은 재산을 조회합니다.',
     tag: '집행',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 80_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 180_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', amount: 88_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 198_000, retainer: true },
     ],
     chips: ['3영업일 안에 완성'],
     costs: ['인지대', '조회 비용'],
@@ -178,8 +177,8 @@ export const SERVICES: Service[] = [
     name: '소송비용액 확정',
     summary: '승소한 뒤 상대방에게 소송에 든 비용을 청구할 수 있게 금액을 확정받는 절차입니다.',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 80_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 180_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', amount: 88_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 198_000, retainer: true },
     ],
     chips: ['3영업일 안에 완성'],
     costs: ['인지대', '송달료'],
@@ -193,8 +192,8 @@ export const SERVICES: Service[] = [
     name: '합의서 작성',
     summary: '분쟁을 끝내는 마지막 문서입니다. 합의 조건이 빠짐없이 들어가도록 작성합니다.',
     tracks: [
-      { kind: 'self', label: '합의서 작성', note: '검토·작성 후 전달', amount: 50_000 },
-      { kind: 'atty', label: '변호사 개입형', note: '상대방 협의·합의금 수령 대행', amount: 550_000, retainer: true },
+      { kind: 'self', label: '합의서 작성', note: '검토·작성 후 전달', amount: 55_000 },
+      { kind: 'atty', label: '변호사 개입형', note: '상대방 협의·합의금 수령 대행', amount: 605_000, retainer: true },
     ],
     chips: ['2영업일 안에 완성'],
     turnaround: '2영업일 안에 완성',
@@ -223,10 +222,11 @@ export const SERVICES: Service[] = [
     name: '증거보전 신청',
     summary: 'CCTV·블랙박스 영상처럼 곧 지워질 수 있는 증거를 소송 전에 법원을 통해 확보합니다.',
     tag: '증거',
-    price: { kind: 'tbd' },
-    offered: ['self', 'atty'],
+    tracks: [
+      { kind: 'self', label: '서면만 받기', amount: 330_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 880_000, retainer: true },
+    ],
     chips: ['변호사 출석 없음'],
-    costs: ['인지대', '송달료'],
     prep: 'litigation',
     stage: 'launch',
   },
@@ -241,9 +241,9 @@ export const SERVICES: Service[] = [
     tag: '여정 상품',
     tracks: [
       { kind: 'self', label: '서면만 받기', note: '고소장 + 접수 안내', amount: 220_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', note: '고소대리인 선임계 제출 포함', amount: 480_000, retainer: true },
+      { kind: 'atty', label: '변호사에게 맡기기', note: '고소대리인 선임계 제출 포함', amount: 550_000, retainer: true },
     ],
-    addons: [{ label: '고소인 조사 출석 동행', per: '1회당', options: APPEAR.options }],
+    addons: [{ label: '고소인 조사 출석 동행', per: '1회당', options: [{ label: '출석 1회', amount: 1_100_000 }] }],
     unitCount: { label: '고소사실', max: 5 },
     chips: ['5영업일 안에 완성', '불송치 이의신청과 연결'],
     includes: ['고소장 작성', '구성요건·증거목록 검토', '변호사 검토', '1회 수정'],
@@ -261,7 +261,7 @@ export const SERVICES: Service[] = [
     summary: '경찰의 불송치 결정이나 검사의 불기소 처분에 불복할 때 내는 서면입니다.',
     tracks: [
       { kind: 'self', label: '서면만 받기', amount: 220_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 480_000, retainer: true },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 550_000, retainer: true },
     ],
     chips: ['결정문 분석 포함', '5영업일 안에 완성'],
     turnaround: '5영업일 안에 완성',
@@ -275,8 +275,8 @@ export const SERVICES: Service[] = [
     unit: '고소인·피해자 의견서',
     summary: '수사나 재판 단계에서 피해자의 입장을 법리에 맞춰 전달하는 서면입니다.',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 220_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 480_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', amount: 242_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 528_000, retainer: true },
     ],
     chips: ['5영업일 안에 완성'],
     turnaround: '5영업일 안에 완성',
@@ -289,7 +289,7 @@ export const SERVICES: Service[] = [
     name: '형사조정 조력',
     summary: '형사조정 절차에서 조정안을 검토하고 조정기일을 함께 준비합니다.',
     tracks: [
-      { kind: 'atty', label: '변호사 조력', note: '전략 수립 · 조정안 검토 · 기일 조력', amount: 550_000, retainer: true },
+      { kind: 'atty', label: '변호사 조력', note: '전략 수립 · 조정안 검토 · 기일 조력', amount: 605_000, retainer: true },
     ],
     chips: ['조정 단계 전용'],
     prep: 'criminal',
@@ -302,8 +302,8 @@ export const SERVICES: Service[] = [
     name: '배상명령 신청',
     summary: '형사재판이 열렸을 때 피고인에게 피해 배상을 함께 청구하는 신청입니다.',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 90_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 180_000, retainer: true },
+      { kind: 'self', label: '서면만 받기', amount: 110_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 330_000, retainer: true },
     ],
     chips: ['피해금액 산정 포함'],
     prep: 'criminal',
@@ -315,8 +315,7 @@ export const SERVICES: Service[] = [
     name: '엄벌탄원서',
     summary: '피해자로서 엄중한 처벌을 바란다는 뜻을 수사기관이나 법원에 전달하는 서면입니다.',
     tracks: [
-      { kind: 'self', label: '서면만 받기', amount: 40_000 },
-      { kind: 'atty', label: '변호사에게 맡기기', amount: 100_000 },
+      { kind: 'self', label: '서면만 받기', amount: 55_000 },
     ],
     chips: ['2영업일 안에 완성'],
     turnaround: '2영업일 안에 완성',
@@ -331,9 +330,9 @@ export const SERVICES: Service[] = [
     summary: '음주운전, 단순 폭행, 초범 사건처럼 사실관계에 다툼이 없는 사건의 양형 변론을 단계별 정찰가로 맡습니다.',
     tag: '피의자 변호',
     ladder: [
-      { key: 'opinion', label: '수사단계 의견서', note: '양형자료 정리 · 변호인 의견서 제출', amount: 1_100_000 },
-      { key: 'appear', label: '수사단계 출석 변호', note: '조사 입회 포함', amount: 2_200_000 },
-      { key: 'trial', label: '법원단계 변론', note: '약식명령 이의 · 공판 변론', amount: 3_300_000 },
+      { key: 'opinion', label: '수사단계 의견서', note: '양형자료 정리 · 변호인 의견서 제출', amount: 1_210_000 },
+      { key: 'appear', label: '수사단계 출석 변호', note: '조사 입회 포함', amount: 2_420_000 },
+      { key: 'trial', label: '법원단계 변론', note: '약식명령 이의 · 공판 변론', amount: 3_630_000 },
     ],
     screening: '혐의를 인정하고 사실관계를 다투지 않는 사건, 혐의 1개, 불구속 사건에 한합니다. 진행 중 혐의를 다투게 되면 일반 수임으로 바뀌며, 이미 낸 금액은 전부 빼고 계산합니다.',
     screenQuestions: [
@@ -436,10 +435,11 @@ export const SERVICES: Service[] = [
     group: '이혼',
     name: '이혼 조정신청',
     summary: '이혼 조건에 대체로 뜻이 모였을 때 법원 조정으로 이혼과 재산·양육 문제를 함께 정리합니다.',
-    tag: '출석 포함',
-    price: { kind: 'tbd' },
-    offered: ['atty'],
-    attendance: '조정기일 출석 1회 포함',
+    tracks: [
+      { kind: 'self', label: '서면만 받기', amount: 220_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 550_000, retainer: true },
+    ],
+    addons: [MEDIATE],
     costs: ['인지대', '송달료'],
     prep: 'divorce',
     stage: 'launch',
@@ -450,8 +450,9 @@ export const SERVICES: Service[] = [
     group: '이혼',
     name: '협의이혼 패키지',
     summary: '이혼에 합의한 부부를 위한 서류 묶음입니다. 재산분할·위자료 합의서는 사정에 맞춰 새로 쓰고, 법원에 낼 서식을 함께 드립니다.',
-    price: { kind: 'tbd' },
-    offered: ['self', 'atty'],
+    tracks: [
+      { kind: 'self', label: '서면만 받기', amount: 110_000 },
+    ],
     partsTitle: '포함 서류',
     parts: [
       { label: '재산분할·위자료 합의서', note: '맞춤 작성' },
@@ -463,24 +464,35 @@ export const SERVICES: Service[] = [
     stage: 'launch',
   },
   {
-    slug: 'paramour-suit',
+    slug: 'paramour-plaintiff',
     area: 'family',
     group: '이혼',
-    name: '상간자 소송',
-    unit: '위자료 청구 · 청구하는 쪽과 청구받은 쪽 모두',
-    summary: '배우자의 부정행위 상대방에게 위자료를 청구하는 소송입니다. 소를 제기하는 쪽도, 소장을 받은 쪽도 맡길 수 있습니다.',
-    tag: '출석 포함',
-    price: { kind: 'tbd' },
-    offered: ['atty'],
-    partsTitle: '맡기는 쪽',
-    parts: [
-      { label: '청구하는 쪽(원고)', note: '소장 · 증거보전 신청' },
-      { label: '청구받은 쪽(피고)', note: '답변서·준비서면 · 반성문 · 탄원서' },
+    name: '상간자 소송 (원고)',
+    summary: '배우자의 부정행위 상대방에게 위자료를 청구하는 소송입니다. 소장과 필요한 경우 증거보전 신청까지 준비합니다.',
+    tracks: [
+      { kind: 'self', label: '서면만 받기', amount: 550_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 1_320_000, retainer: true },
     ],
-    attendance: '변론기일 출석 1회 포함',
+    addons: [APPEAR],
     screeningTitle: '접수 조건',
     screening: '같은 사건의 상대방이 이미 의뢰한 경우에는 맡을 수 없습니다. 접수 단계에서 상대방 정보를 확인합니다.',
     costs: ['인지대', '송달료'],
+    prep: 'divorce',
+    stage: 'launch',
+  },
+  {
+    slug: 'paramour-defendant',
+    area: 'family',
+    group: '이혼',
+    name: '상간자 소송 (피고)',
+    summary: '상간자 위자료 소장을 받은 쪽을 위한 상품입니다. 답변서를 준비합니다.',
+    tracks: [
+      { kind: 'self', label: '서면만 받기', amount: 440_000 },
+      { kind: 'atty', label: '변호사에게 맡기기', amount: 1_210_000, retainer: true },
+    ],
+    addons: [APPEAR],
+    screeningTitle: '접수 조건',
+    screening: '같은 사건의 상대방이 이미 의뢰한 경우에는 맡을 수 없습니다. 접수 단계에서 상대방 정보를 확인합니다.',
     prep: 'divorce',
     stage: 'launch',
   },
@@ -549,10 +561,10 @@ export const SERVICES: Service[] = [
     summary: '임대차·용역·근로·공급·동업 계약서에 서명하기 전에 조항별 위험을 확인합니다. 조항마다 위험 정도를 표시하고 종합 의견을 드립니다.',
     tag: '분쟁 예방',
     bands: [
-      { key: 'p5', label: '1~5장', amount: 90_000, max: 5 },
-      { key: 'p10', label: '6~10장', amount: 150_000, max: 10 },
-      { key: 'p20', label: '11~20장', amount: 300_000, max: 20 },
-      { key: 'p20plus', label: '20장 초과', amount: 1_000_000 },
+      { key: 'p5', label: '1~5장', amount: 99_000, max: 5 },
+      { key: 'p10', label: '6~10장', amount: 165_000, max: 10 },
+      { key: 'p20', label: '11~20장', amount: 330_000, max: 20 },
+      { key: 'p20plus', label: '20장 초과', amount: 1_100_000 },
     ],
     chips: ['A4 기준 · 별첨 포함 · 표지 제외', 'PDF 를 올리면 장수를 세어 구간을 골라 드립니다', '영문·투자 계약은 개별 견적'],
     prep: 'contract',
@@ -565,7 +577,7 @@ export const SERVICES: Service[] = [
     unit: '주 단위',
     summary: '행정기관 조사나 언론 보도가 생겼을 때 대응 방향을 세우고 답변서·입장문을 주 단위로 검토합니다.',
     tracks: [
-      { kind: 'atty', label: '변호사 자문', note: '1주 단위 · 범위는 약정서에 정함', amount: 550_000, retainer: true, per: '주' },
+      { kind: 'atty', label: '변호사 자문', note: '1주 단위 · 범위는 약정서에 정함', amount: 605_000, retainer: true, per: '주' },
     ],
     chips: ['대응 방향 · 서면 검토 · 전화 협의'],
     prep: 'advisory',
@@ -578,7 +590,7 @@ export const SERVICES: Service[] = [
     unit: '이슈별',
     summary: '해고·징계, 임금, 직장 내 괴롭힘처럼 하나의 노무 문제를 끝까지 검토합니다.',
     tracks: [
-      { kind: 'atty', label: '변호사 자문', note: '사실관계 검토 + 대응 의견서 + 서식', amount: 330_000, per: '이슈' },
+      { kind: 'atty', label: '변호사 자문', note: '사실관계 검토 + 대응 의견서 + 서식', amount: 363_000, per: '이슈' },
     ],
     chips: ['진정 대응 등 절차 수행은 별도 안내', '월 단위 자문으로 바꿀 수 있음'],
     prep: 'advisory',
@@ -612,7 +624,7 @@ export const AREA_LABEL: Record<Exclude<Area, 'consult'>, string> = {
 export const AREA_NOTE: Record<Exclude<Area, 'consult'>, string> = {
   civil: '민사는 청구 금액 3,000만 원 이하 소액사건과 보전·집행 신청으로 구성했습니다.',
   criminal: '고소 상품은 고소사실 1개 기준 가격입니다. 피의사건은 혐의를 인정하는 사건(혐의 1개)만 정찰가로 맡습니다.',
-  family: '가사는 상속·가족·이혼 세 묶음입니다. 출석이 필요한 상품은 정해진 횟수의 기일 출석이 가격에 포함됩니다.',
+  family: '가사는 상속·가족·이혼 세 묶음입니다. 기일에 변호사가 출석하는 경우 1회당 출석비가 따로 붙습니다.',
   admin: '처분에 대한 이의신청과 행정심판 서면입니다. 불복 기한이 짧으니 처분서를 받은 날짜를 먼저 확인하세요.',
   advisory: '월 고문료 없이 건별로 맡기는 자문입니다.',
 };
@@ -746,3 +758,10 @@ export const PREP: Record<PrepKey, string[]> = {
   license: ['운전면허 취소·정지 처분 통지서', '처분 통지를 받은 날짜', '운전이 생계에 필요하다는 자료(재직증명서·사업자등록증 등)', '사건 경위 메모'],
   school: ['학교·교육지원청에서 받은 통지서와 결정서', '사건 경위 메모와 관련 대화·사진', '학생의 평소 생활을 보여 주는 자료(생활기록·탄원서 등)'],
 };
+
+/** 최초 런칭 상품(2026-12 변호사 확정) — 상단 메뉴 펼침 목록이 이 순서로 보여 준다. 행정은 최초 런칭에 없다. */
+export const LAUNCH_MENU: { area: 'civil' | 'family' | 'criminal'; slugs: string[] }[] = [
+  { area: 'civil', slugs: ['certified-letter', 'payment-order', 'lease-registration', 'evidence-preservation'] },
+  { area: 'criminal', slugs: ['complaint', 'objection', 'petition', 'restitution'] },
+  { area: 'family', slugs: ['divorce-mediation', 'divorce-agreement', 'paramour-plaintiff', 'paramour-defendant'] },
+];

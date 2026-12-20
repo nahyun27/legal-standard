@@ -4,8 +4,8 @@ import { COPY_TRACK } from '@/lib/copy';
 import { FIRM, TAGLINE } from '@/lib/site';
 
 const SERVICE_LINKS = [
-  { href: '/diagnosis', label: '내 상황 확인' },
-  { href: '/services', label: '서비스·가격' },
+  // { href: '/diagnosis', label: '내 상황 확인' }, — 2026-12 잠시 숨김
+  { href: '/services', label: '서비스' },
   { href: '/journeys', label: '단계별 총비용' },
   { href: '/process', label: '이용 방법' },
   { href: '/faq', label: '자주 묻는 질문' },
@@ -42,7 +42,7 @@ export default function Footer() {
             <p>
               {FIRM.adResponsibleLawyer}<br />
               {COPY_TRACK === 'A' && <>AI 결과물 검토변호사: {FIRM.aiReviewLawyer} · 대한변협 등록 AI 시스템 ({FIRM.aiSystemRegNo})<br /></>}
-              표시 가격은 부가세 별도이며, 인지대·송달료 등 실비는 결제 전 총액 화면에서 항목별로 안내합니다.
+              표시 가격은 부가세 포함 총액이며, 인지대·송달료 등 실비는 결제 전 총액 화면에서 항목별로 안내합니다.
             </p>
           </div>
         </div>

@@ -57,7 +57,7 @@ export default function Home() {
                   </div>
                 ))}
               </div>
-              <div className="desc">VAT·실비 별도 · 추가 비용이 생기는 경우는 미리 안내</div>
+              <div className="desc">부가세 포함 · 실비 별도 · 추가 비용이 생기는 경우는 미리 안내</div>
             </Link>
           </div>
         </div>
@@ -74,7 +74,7 @@ export default function Home() {
         <div className="container">
           <span className="eyebrow">서면만 받을까, 맡길까</span>
           <h2>직접 제출하면 {manwon(trackOf(hero, 'self')!.amount)}.<br />맡기면 {manwon(trackOf(hero, 'atty')!.amount)}.</h2>
-          <p className="basis">지급명령 신청 기준 · VAT·실비 별도</p>
+          <p className="basis">지급명령 신청 기준 · 부가세 포함 · 실비 별도</p>
           <p className="lead">서면은 모두 변호사가 검토합니다. 차이는 제출과 그 뒤 절차를 누가 진행하느냐입니다.</p>
           <TrackChooser />
         </div>
@@ -101,7 +101,7 @@ export default function Home() {
       <section className="band band-mist" id="price">
         <div className="container">
           <h2>서비스와 가격</h2>
-          <p className="lead">부가세는 별도입니다. 실비까지 더한 총액은 결제하기 전에 보여 드립니다.</p>
+          <p className="lead">표시 가격은 부가세를 포함한 총액입니다. 공급가액·부가세 내역과 실비는 결제하기 전에 항목별로 보여 드립니다.</p>
           <div style={{ marginTop: 32 }}><ServicesBrowser /></div>
           <p className="note">
             인지대·송달료 같은 실비는 표시 가격에 들어 있지 않습니다. 「수임약정」이 붙은 방식은 온라인으로 수임약정을 맺고 진행합니다.

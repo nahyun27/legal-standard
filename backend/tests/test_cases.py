@@ -26,14 +26,14 @@ def pay(client, case_id, amount=None):
 
 def test_quote_is_public(client):
     r = client.get("/api/v1/catalog/quote", params={"service": "payment-order", "track": "atty", "claim_amount": 5_000_000})
-    assert r.status_code == 200 and r.json()["total"] == 343_200
+    assert r.status_code == 200 and r.json()["total"] == 399_880
     assert r.json()["service_name"] == "지급명령 신청 · 변호사에게 맡기기"
 
 
 def test_self_track_has_no_costs(client):
     # 직접 제출은 의뢰인이 법원에 인지대·송달료를 직접 낸다 — 수임료와 부가세만 받는다
     r = client.get("/api/v1/catalog/quote", params={"service": "payment-order", "track": "self", "claim_amount": 5_000_000})
-    assert r.json()["costs"] == [] and r.json()["total"] == 165_000
+    assert r.json()["costs"] == [] and r.json()["total"] == 110_000
 
 
 def test_track_is_required_for_priced_products(client, db):
@@ -51,11 +51,11 @@ def test_case_requires_onboarding(client, db):
 def test_create_case_uses_server_price_and_reuses_pending(client, db):
     make_user(client, db, "고객")
     a = new_case(client)
-    assert a["status"] == "pending_payment" and a["total"] == 343_200 and a["track"] == "atty"
+    assert a["status"] == "pending_payment" and a["total"] == 399_880 and a["track"] == "atty"
     b = new_case(client, facts="수정한 내용", track="self")
     assert a["id"] == b["id"]  # 같은 상품의 결제 대기 사건은 덮어쓴다(방식을 바꿔도)
     assert b["intake"]["facts"] == "수정한 내용"
-    assert b["track"] == "self" and b["total"] == 165_000 and b["service_name"] == "지급명령 신청 · 서면만 받기"
+    assert b["track"] == "self" and b["total"] == 110_000 and b["service_name"] == "지급명령 신청 · 서면만 받기"
 
 
 def test_claim_amount_required_for_money_products(client, db):

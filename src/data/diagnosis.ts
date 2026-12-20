@@ -565,7 +565,7 @@ export const DX_RESULTS: Record<string, DxResult> = {
       { area: 'family', title: '상간자 위자료 소송', what: '부정행위로 인한 위자료를 청구하거나 그 청구에 대응합니다.', doc: '소장 · 답변서', where: '관할 법원' },
     ],
     todo: ['부정행위를 보여 주는 자료나, 받은 소장을 준비해 주세요.', '상대방 이름과 주소처럼 아는 정보를 적어 주세요.'],
-    services: ['paramour-suit'],
+    services: ['paramour-plaintiff', 'paramour-defendant'],
   },
   child_support: {
     id: 'child_support',

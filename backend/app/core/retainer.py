@@ -32,12 +32,12 @@ def retainer_text(c: Case, product: Product) -> str:
         "공개된 업무범위를 넘는 업무는 별도 약정이 있어야 합니다.",
         "",
         "제3조 (수임료)",
-        f"수임료는 {won(c.fee)}(부가세 {won(c.vat)} 별도)이며 결제로 지급을 마쳤습니다. "
+        f"수임료는 부가세를 포함한 총액 {won(c.fee + c.vat)}(공급가액 {won(c.fee)}, 부가세 {won(c.vat)})이며 결제로 지급을 마쳤습니다. "
         "인지대·송달료 등 실비는 수임료에 포함되지 않습니다.",
     ]
     if product.addons:
         extra = "; ".join(f"{a.label}({a.per}당) " + ", ".join(f"{k} {won(v)}" for k, v in a.options.items()) for a in product.addons)
-        lines += ["", "제4조 (추가 요금)", f"다음 업무가 필요해지면 정해진 가격으로 따로 청구하고, 의뢰인이 결제한 뒤 수행합니다: {extra} (부가세 별도)."]
+        lines += ["", "제4조 (추가 요금)", f"다음 업무가 필요해지면 정해진 가격으로 따로 청구하고, 의뢰인이 결제한 뒤 수행합니다: {extra} (부가세 포함 총액)."]
     lines += [
         "",
         "제5조 (해지와 환불)",

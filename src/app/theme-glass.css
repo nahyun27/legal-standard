@@ -5,8 +5,13 @@
    관리자 화면(.admin)은 건드리지 않는다.
    ============================================================ */
 :root {
-  --ink: #101b33;
+  /* SJ파트너스 톤: 메인 네이비 + 바랜 금색 포인트 */
+  --ink: #14244a;
   --ink-soft: #46526e;
+  --night: #1b3263;        /* 로고 바탕 네이비 */
+  --tag: #9c7b3c;          /* 바랜 금색(글자용, 흰 바탕 대비 확보) */
+  --tag-soft: #ecdfc2;
+  --gold: #b8975a;         /* 바랜 금색(면·버튼용) */
   --muted: #7b859c;
   --line: rgba(20, 33, 61, .09);
   --mist: rgba(240, 244, 251, .7);
@@ -17,8 +22,8 @@
   --glass-blur: blur(10px);
   --glass-shadow: 0 1px 2px rgba(20, 33, 61, .04), 0 6px 18px -10px rgba(20, 33, 61, .12);
   --glass-shadow-hover: 0 2px 4px rgba(20, 33, 61, .05), 0 14px 30px -14px rgba(20, 33, 61, .2);
-  --sky: #3b6cf6;          /* 보조 강조(진행·선택). 가격·CTA 는 계속 정찰 레드 */
-  --sky-soft: rgba(59, 108, 246, .1);
+  --sky: #1f376e;          /* 보조 강조(진행·선택) — 네이비 */
+  --sky-soft: rgba(31, 55, 110, .1);
 
   /* 크라프트 계열을 맑은 회청색으로 */
   --kraft: rgba(255, 255, 255, .8);
@@ -34,8 +39,8 @@ body { background: #f7f8fb; }
 body::before {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(60vmax 40vmax at 10% 0%, rgba(160, 190, 245, .22), transparent 70%),
-    radial-gradient(50vmax 36vmax at 95% 10%, rgba(185, 175, 240, .14), transparent 70%);
+    radial-gradient(60vmax 40vmax at 10% 0%, rgba(150, 170, 215, .2), transparent 70%),
+    radial-gradient(50vmax 36vmax at 95% 10%, rgba(205, 180, 125, .12), transparent 70%);
 }
 .admin { position: relative; z-index: 0; }
 
@@ -64,9 +69,9 @@ h1 { line-height: 1.2; }
 .btn { border-radius: 12px; }
 .btn-primary {
   background: var(--tag);
-  box-shadow: 0 4px 12px -6px rgba(214, 51, 31, .45);
+  box-shadow: 0 4px 12px -6px rgba(168, 134, 72, .45);
 }
-.btn-primary:hover { box-shadow: 0 8px 18px -8px rgba(214, 51, 31, .5); }
+.btn-primary:hover { box-shadow: 0 8px 18px -8px rgba(168, 134, 72, .5); }
 .btn-ghost {
   border: 1px solid rgba(20, 33, 61, .14); background: var(--glass-strong); backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-shadow);
@@ -102,7 +107,7 @@ a.card:hover, .journey-row:hover, .pt-card:hover { box-shadow: var(--glass-shado
 
 /* 선택 칩 */
 .opt-chip { background: rgba(255, 255, 255, .7); border-color: rgba(20, 33, 61, .12); backdrop-filter: blur(8px); }
-.opt-chip:hover { border-color: rgba(59, 108, 246, .5); background: #fff; }
+.opt-chip:hover { border-color: rgba(31, 55, 110, .5); background: #fff; }
 
 /* ── 크라프트 → 유리 태그 ─────────────────────────── */
 .swingtag, .price-panel-tag {
@@ -142,3 +147,7 @@ a.card:hover, .journey-row:hover, .pt-card:hover { box-shadow: var(--glass-shado
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root { --glass: rgba(255, 255, 255, .94); --glass-strong: #fff; }
 }
+
+/* ── 주요 버튼: 네이비 면 + 흰 글자(금색은 가격·강조에만) ─── */
+.btn-primary { background: #1f3a6e; color: #fff; box-shadow: 0 4px 12px -6px rgba(31, 58, 110, .5); }
+.btn-primary:hover { background: #284a88; color: #fff; box-shadow: 0 8px 18px -8px rgba(31, 58, 110, .55); }

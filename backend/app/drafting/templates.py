@@ -7,24 +7,7 @@ allowed_citations: 이 서면에서 인용해도 되는 법령 조문·판례 �
   비어 있으면 모델은 조문·판례 번호를 쓰지 않고 [근거 법령 확인 필요]로 남긴다. 목록 밖 인용은 생성 후 경고로 표시한다.
 """
 
-from dataclasses import dataclass, field
-
-
-@dataclass(frozen=True)
-class Section:
-    key: str
-    title: str
-    guidance: str
-
-
-@dataclass(frozen=True)
-class DraftTemplate:
-    slug: str
-    title: str
-    instructions: str
-    sections: tuple[Section, ...]
-    allowed_citations: tuple[str, ...] = field(default_factory=tuple)
-    placeholder: bool = True
+from app.drafting.template_types import DraftTemplate, Section
 
 
 _TEMPLATES: dict[str, DraftTemplate] = {
@@ -87,6 +70,14 @@ GENERIC = DraftTemplate(
         Section("evidence", "첨부·증거", "문진의 증거 목록."),
     ),
 )
+
+
+# 변호사 서면 양식(2026-12, 최초 런칭 12개)을 옮긴 템플릿 — 위의 임시안보다 우선한다
+from app.drafting import templates_civil, templates_criminal, templates_family  # noqa: E402
+
+_TEMPLATES.update(templates_civil.TEMPLATES)
+_TEMPLATES.update(templates_criminal.TEMPLATES)
+_TEMPLATES.update(templates_family.TEMPLATES)
 
 
 def template_for(slug: str) -> DraftTemplate:

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { AddonLines, PriceRows, TrustSeal } from '@/components/ui';
 import type { Service } from '@/data/types';
-import { optionOf, optionTitle, orderOptions, waysOf } from '@/data/services';
+import { optionOf, optionTitle, orderOptions } from '@/data/services';
 import { priceText } from '@/lib/format';
 
 /**
@@ -48,11 +48,26 @@ export default function ServiceOrder({ service: s }: { service: Service }) {
           )}
           <AddonLines service={s} />
           <ul>
-            {isTbd ? <li>가격은 확정되면 공개합니다</li> : <li>VAT 별도{s.unitCount && ` · ${s.unitCount.label} 1개 기준(개수만큼 곱함)`}</li>}
+            {isTbd ? <li>가격은 확정되면 공개합니다</li> : <li>부가세 포함 총액{s.unitCount && ` · ${s.unitCount.label} 1개 기준(개수만큼 곱함)`}</li>}
             {s.turnaround && <li>{s.turnaround}</li>}
-            {s.costs && <li>별도 실비: {s.costs.join(', ')}{waysOf(s).includes('self') && waysOf(s).length > 1 && ' (서면만 받기는 제출할 때 직접 납부)'}</li>}
-            {!isQuote && !isTbd && <li>수임하지 않으면 전액 환불</li>}
+            {s.costs && chosen?.key !== 'self' && <li>인지대·송달료는 결제 화면에서 사건에 맞춰 계산해 더합니다</li>}
+            {!isQuote && !isTbd && chosen?.key !== 'self' && <li>수임하지 않으면 전액 환불</li>}
           </ul>
+          {!isQuote && !isTbd && (
+            <details className="vat-detail">
+              <summary>가격 내역 보기</summary>
+              <table>
+                <thead><tr><th></th><th>공급가액</th><th>부가세</th><th>총액</th></tr></thead>
+                <tbody>
+                  {[...options.map((o) => ({ label: o.label, amount: o.amount })), ...(s.addons ?? []).flatMap((a) => a.options.map((o) => ({ label: a.options.length === 1 ? `${a.label}(${a.per})` : `${a.label} ${o.label}`, amount: o.amount })))].map((r) => {
+                    const supply = Math.round((r.amount * 10) / 11);
+                    return <tr key={r.label}><td>{r.label}</td><td className="num">{supply.toLocaleString('ko-KR')}</td><td className="num">{(r.amount - supply).toLocaleString('ko-KR')}</td><td className="num">{r.amount.toLocaleString('ko-KR')}</td></tr>;
+                  })}
+                </tbody>
+              </table>
+              <p>단위: 원.</p>
+            </details>
+          )}
         </div>
         {open ? (
           <Link href={href} className="btn btn-primary btn-lg btn-block">

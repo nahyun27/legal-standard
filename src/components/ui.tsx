@@ -167,7 +167,7 @@ export function AddonLines({ service }: { service: Service }) {
       {service.attendance && <p className="addon">+ <b>{service.attendance.split(' · ')[0]}</b>{service.attendance.includes(' · ') && ` · ${service.attendance.split(' · ').slice(1).join(' · ')}`}</p>}
       {service.addons?.map((a) => (
         <p key={a.label} className="addon">
-          + <b>{a.label}</b> ({a.per}) · {a.options.map((o) => `${o.label} ${num(o.amount)}원`).join(' / ')}
+          + <b>{a.label}</b> ({a.per}) · {a.options.length === 1 ? `${num(a.options[0].amount)}원` : a.options.map((o) => `${o.label} ${num(o.amount)}원`).join(' / ')}
         </p>
       ))}
     </>

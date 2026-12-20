@@ -13,11 +13,11 @@ export default function JourneyRoadmap({ journey }: { journey: Journey }) {
       {steps.map((s, i) => {
         const optional = i >= journey.baseCaseSteps;
         return (
-          <li key={s.serviceSlug} className={optional ? 'optional' : ''} style={{ '--i': i } as React.CSSProperties}>
+          <li key={s.serviceSlug} className={`${optional ? 'optional' : ''}${s.soon ? ' soon' : ''}`} style={{ '--i': i } as React.CSSProperties}>
             <span className="rm-node">{i + 1}</span>
             <span className="rm-when">{s.trigger ?? '시작'}</span>
             <b className="rm-name">{serviceTitle(s.service)}</b>
-            <span className="rm-price">{i > 0 ? '+' : ''}{won(lowestAmount(s.service) ?? 0)}~</span>
+            <span className="rm-price">{s.soon ? <span className="soon-badge">준비 중</span> : <>{i > 0 ? '+' : ''}{won(lowestAmount(s.service) ?? 0)}~</>}</span>
           </li>
         );
       })}

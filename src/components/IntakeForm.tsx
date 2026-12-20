@@ -346,7 +346,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
             <div className="table-wrap" style={{ marginBottom: 16 }}>
               <table className="table">
                 <tbody>
-                  <tr><td>수임료 ({quote.service_name})</td><td className="num">{won(quote.fee)}</td></tr>
+                  <tr><td>수임료 공급가액 ({quote.service_name})</td><td className="num">{won(quote.fee)}</td></tr>
                   <tr><td>부가세</td><td className="num">{won(quote.vat)}</td></tr>
                   {quote.costs.map((c) => (
                     <tr key={c.label}><td>{c.label}<span className="sub" style={{ display: 'block' }}>{c.note}</span></td><td className="num">{won(c.amount)}</td></tr>

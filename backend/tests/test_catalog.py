@@ -39,18 +39,28 @@ def test_stamp_fee_brackets():
     assert electronic(25_000) == 22_500            # 전자소송 10% 감액
 
 
+def test_court_fee_examples_from_ecfs():
+    """전자소송 포털 「소송비용 계산」의 예시·규칙."""
+    from app.core.fees import civil_suit_stamp, payment_order_stamp
+    assert civil_suit_stamp(30_000_000) == 126_000     # (3천만 × 0.45% + 5,000) × 0.9
+    assert civil_suit_stamp(50_000_000) == 207_000
+    assert civil_suit_stamp(100_000) == 900            # 1,000원 미만이면 900원
+    assert payment_order_stamp(30_000_000) == 12_600   # 위 금액의 1/10
+    assert payment_order_stamp(1_000_000) == 900
+
+
 def test_quote_payment_order_items():
     q = quote(PRODUCTS["payment-order"], 5_000_000, "atty")
-    assert q.fee == 250_000 and q.vat == 25_000
+    assert q.fee == 300_000 and q.vat == 30_000
     labels = {c.label: c.amount for c in q.costs}
-    assert labels["인지대"] == 2_200               # 25,000 / 10 = 2,500 → 전자 감액 2,250 → 100원 미만 버림
-    assert labels["송달료"] == 5_500 * 2 * 6
-    assert q.total == 250_000 + 25_000 + 2_200 + 66_000
+    assert labels["인지대"] == 2_200               # 25,000 / 10 × 0.9 = 2,250 → 100원 미만 버림
+    assert labels["송달료"] == 5_640 * 2 * 6
+    assert q.total == 330_000 + 2_200 + 5_640 * 12
 
 
 def test_quote_without_costs():
     q = quote(PRODUCTS["complaint"], None, "atty")
-    assert q.costs == [] and q.total == 528_000
+    assert q.costs == [] and q.total == 550_000
 
 
 def test_atty_track_adds_retainer_check():

@@ -189,7 +189,7 @@ export default function CaseView({ id, justPaid }: { id: number; justPaid: boole
             {c.total === 0 ? <p>개별 견적 안내 예정</p> : (
               <table className="table compact">
                 <tbody>
-                  <tr><td>수임료</td><td className="num">{won(c.fee)}</td></tr>
+                  <tr><td>수임료 공급가액</td><td className="num">{won(c.fee)}</td></tr>
                   <tr><td>부가세</td><td className="num">{won(c.vat)}</td></tr>
                   {c.costs.map((x) => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}
                   <tr className="total-row"><td><b>합계</b></td><td className="num">{won(c.total)}</td></tr>

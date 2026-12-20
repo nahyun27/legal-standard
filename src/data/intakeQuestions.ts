@@ -3,6 +3,10 @@
  * 답변은 사건의 intake.answers 에 질문 라벨 그대로 저장되어 관리자 검수 화면에 표시된다.
  * 문항 문구는 초안 — 담당 변호사 검토 후 확정할 것.
  */
+import { CIVIL_QUESTIONS } from './intake/civil';
+import { CRIMINAL_QUESTIONS } from './intake/criminal';
+import { FAMILY_QUESTIONS } from './intake/family';
+
 export interface Question {
   key: string;
   label: string;
@@ -97,4 +101,7 @@ function complaintQuestions(): Question[] {
   ];
 }
 
-export const questionsFor = (slug: string) => INTAKE_QUESTIONS[slug] ?? [];
+/** 변호사 질문지(2026-12, 최초 런칭 12개)를 옮긴 문항 — 위의 예전 초안보다 우선한다 */
+const LAWYER_QUESTIONS: Record<string, Question[]> = { ...CIVIL_QUESTIONS, ...CRIMINAL_QUESTIONS, ...FAMILY_QUESTIONS };
+
+export const questionsFor = (slug: string) => LAWYER_QUESTIONS[slug] ?? INTAKE_QUESTIONS[slug] ?? [];

@@ -70,7 +70,7 @@ export default function TrackChooser() {
               </ol>
               <div className="track-ex">
                 <b>{won(t.amount)}</b>
-                <small>지급명령 신청서 기준 · VAT 별도</small>
+                <small>지급명령 신청서 기준 · 부가세 포함</small>
               </div>
               <button type="button" className="btn btn-ghost" onClick={() => pick(k)}>
                 가격 자세히 보기 <ArrowDown size={16} />

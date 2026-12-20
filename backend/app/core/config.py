@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: int = 20
 
     # 실비 계산 단가 — 오픈 전 법원 송달료 고시·우체국 요금으로 반드시 확인할 것(바뀌면 여기만 고친다).
-    COURT_SERVICE_UNIT_KRW: int = 5_500
+    COURT_SERVICE_UNIT_KRW: int = 5_640  # 송달료 1회분(전자소송 포털 기준, 2026-12)
     CERTIFIED_LETTER_POSTAGE_KRW: int = 5_000
 
     # 운영 규칙

@@ -105,6 +105,8 @@ export interface JourneyStep {
   serviceSlug: string;
   /** 이 단계로 넘어가는 조건 (예: "상대방이 이의신청하면") */
   trigger?: string;
+  /** 아직 열지 않은 단계 — 회색으로 흐리게 "준비 중"만 보여 주고 총액에 넣지 않는다 */
+  soon?: boolean;
 }
 
 export interface Journey {

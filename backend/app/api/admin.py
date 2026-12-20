@@ -20,6 +20,7 @@ from app.core.catalog import get_product
 from app.core.config import settings
 from app.core.conflict import find_conflicts, name_key
 from app.core.database import get_db
+from app.core.fees import split_vat
 from app.core.deps import get_current_user
 from app.core.notify import notify
 from app.core.timeutil import KST, add_business_days, aware, kst_day_start, now
@@ -707,9 +708,9 @@ def create_charge(case_id: int, payload: ChargeIn, request: Request, staff: User
     addon = product.addon(payload.addon) if product else None
     if addon is None or payload.option not in addon.options:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="이 상품에 정해진 추가 요금이 아닙니다.")
-    fee = addon.options[payload.option]
+    fee, vat = split_vat(addon.options[payload.option])
     ch = Charge(case_id=c.id, addon=addon.key, option=payload.option, label=f"{addon.label} ({payload.option})",
-                note=payload.note, fee=fee, vat=fee // 10, total=fee + fee // 10, created_by=staff.id)
+                note=payload.note, fee=fee, vat=vat, total=fee + vat, created_by=staff.id)
     db.add(ch)
     db.flush()
     record(db, "case.charge", actor_id=staff.id, target_type="case", target_id=c.id, reason=payload.note,

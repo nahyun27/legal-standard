@@ -13,7 +13,7 @@
 from dataclasses import dataclass, field
 from typing import Literal
 
-CostKind = Literal["none", "certified_letter", "payment_order", "small_claims"]
+CostKind = Literal["none", "certified_letter", "payment_order", "small_claims", "civil_suit", "family_mediation"]
 
 TRACK_LABEL: dict[str, str] = {"self": "서면만 받기", "atty": "변호사에게 맡기기"}
 
@@ -42,7 +42,7 @@ class Screen:
 class Product:
     slug: str
     name: str
-    fees: dict[str, int] | None  # 선택지별 정찰가(단가). None = 개별 견적(심화 상담) — 결제 없이 바로 수임 검토로 간다
+    fees: dict[str, int] | None  # 선택지별 정찰가(단가, 부가세 포함 총액). None = 개별 견적(심화 상담) — 결제 없이 바로 수임 검토로 간다
     cost_kind: CostKind
     turnaround_days: int  # 수임 확정 후 표준 납기(영업일)
     # 변호사가 검수 완료 전에 전부 확인해야 하는 항목(사건유형별 검수 체크리스트)
@@ -83,29 +83,31 @@ COMMON_CHECKS = (
 )
 RETAINER_CHECK = "대리인 표시와 위임 범위가 서명된 수임약정과 일치한다"
 COMPLAINT_CHECKS = COMMON_CHECKS + ("죄명별 구성요건 사실을 모두 적었다", "증거목록과 본문 내용이 대응한다", "고소기간 등 기간 제한을 확인했다")
-APPEARANCE = {"수도권": 700_000, "비수도권": 970_000}
+# 출석 1회당(부가세 포함). 민사·가사 77만 원, 형사 110만 원 — 2026-12 변호사 확정
+APPEARANCE_CIVIL = {"출석 1회": 770_000}
+APPEARANCE_CRIMINAL = {"출석 1회": 1_100_000}
 
 PRODUCTS: dict[str, Product] = {
     p.slug: p
     for p in [
         Product(
-            "certified-letter", "내용증명 발송", {"self": 55_000, "atty": 450_000}, "certified_letter", 2,
+            "certified-letter", "내용증명 발송", {"self": 110_000, "atty": 220_000}, "certified_letter", 2,
             COMMON_CHECKS + ("청구 금액·근거가 증거와 일치한다", "이행 기한과 불이행 시 다음 절차를 명시했다"),
             needs_claim_amount=True,
         ),
         Product(
-            "payment-order", "지급명령 신청", {"self": 150_000, "atty": 250_000}, "payment_order", 3,
+            "payment-order", "지급명령 신청", {"self": 110_000, "atty": 330_000}, "payment_order", 3,
             COMMON_CHECKS + ("청구취지·청구원인이 요건사실을 모두 갖췄다", "관할 법원과 채무자 주소(송달 가능성)를 확인했다", "지연손해금 기산일·이율이 맞다"),
             needs_claim_amount=True,
         ),
         Product(
-            "complaint", "형사 고소장", {"self": 220_000, "atty": 480_000}, "none", 5, COMPLAINT_CHECKS,
+            "complaint", "형사 고소장", {"self": 220_000, "atty": 550_000}, "none", 5, COMPLAINT_CHECKS,
             unit_label="고소사실", max_units=5,
-            addons=(Addon("police-appearance", "고소인 조사 출석 동행", "1회", APPEARANCE),),
+            addons=(Addon("police-appearance", "고소인 조사 출석 동행", "1회", APPEARANCE_CRIMINAL),),
         ),
         Product(
             "suspect-defense", "피의사건 정찰 변호",
-            {"opinion": 1_100_000, "appear": 2_200_000, "trial": 3_300_000}, "none", 10,
+            {"opinion": 1_210_000, "appear": 2_420_000, "trial": 3_630_000}, "none", 10,
             COMMON_CHECKS + ("혐의 인정·혐의 1개·불구속 조건을 다시 확인했다", "양형자료 목록과 의견서 내용이 대응한다"),
             labels={"opinion": "수사단계 의견서", "appear": "수사단계 출석 변호", "trial": "법원단계 변론"},
             retainer_options=("opinion", "appear", "trial"),
@@ -117,7 +119,7 @@ PRODUCTS: dict[str, Product] = {
         ),
         Product(
             "contract-review", "계약서 검토",
-            {"p5": 90_000, "p10": 150_000, "p20": 300_000, "p20plus": 1_000_000}, "none", 3,
+            {"p5": 99_000, "p10": 165_000, "p20": 330_000, "p20plus": 1_100_000}, "none", 3,
             COMMON_CHECKS + ("계약서 장수가 고른 구간과 맞다", "조항별 위험 표시와 종합 의견이 빠짐없다"),
             labels={"p5": "1~5장", "p10": "6~10장", "p20": "11~20장", "p20plus": "20장 초과"},
             retainer_options=(),

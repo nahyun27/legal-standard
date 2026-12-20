@@ -67,7 +67,7 @@ export default async function ServiceDetail({ params }: PageProps<'/services/[sl
                   <div key={t.kind} className={`way way-${t.kind}`}>
                     <DocStamp kind={t.kind} title={s.name} />
                     <h3>{t.label}{t.retainer && <span className="retainer">수임약정</span>}</h3>
-                    <p className="way-price">{priceText(s, t.kind)} <small>VAT 별도</small></p>
+                    <p className="way-price">{priceText(s, t.kind)} <small>부가세 포함</small></p>
                     {t.note && <p className="way-note">{t.note}</p>}
                     <ul className="scope-list">{TRACK_INFO[t.kind].points.map((x) => <li key={x}><Check size={15} /><span>{x}</span></li>)}</ul>
                   </div>

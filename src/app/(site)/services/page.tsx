@@ -15,7 +15,7 @@ export const metadata = pageMeta({
 });
 
 const PRINCIPLES = [
-  { icon: Receipt, title: '정해진 가격', body: '표시된 가격이 수임료의 전부입니다. 부가세와 인지대·송달료 같은 실비는 결제 전에 항목별로 보여 드립니다.' },
+  { icon: Receipt, title: '정해진 가격', body: '표시된 가격은 부가세를 포함한 수임료 총액입니다. 인지대·송달료 같은 실비는 결제 전에 항목별로 보여 드립니다.' },
   { icon: Route, title: '다음 단계 가격도 공개', body: '상대방이 이의하거나 불송치 결정이 나왔을 때 이어지는 절차의 가격과 업무범위도 미리 볼 수 있습니다.' },
   { icon: BadgeCheck, title: '수임하지 않으면 전액 환불', body: '담당 변호사가 검토한 뒤 정해진 서비스로 진행하기 어렵다고 판단하면 결제금액을 전부 돌려드립니다.' },
 ];
@@ -47,14 +47,14 @@ export default function ServicesPage() {
         }
       >
         <div style={{ marginTop: 22 }}><TrustSeal /></div>
-        <p className="sub" style={{ marginTop: 14 }}>어떤 상품이 맞는지 모르겠다면 <Link href="/diagnosis" className="link">내 상황 확인</Link>에서 겪은 일부터 골라 보세요.</p>
+        {/* 내 상황 확인 — 2026-12 잠시 숨김 */}
       </PageHero>
 
       <section className="band" style={{ paddingTop: 48 }}>
         <div className="container">
           <ServicesBrowser />
           <p className="note">
-            표시 가격은 부가세 별도입니다. 사건의 난이도·증거 상태에 따라 표준 서비스로 진행이 어려운 경우 결제 전 또는 수임 검토 단계에서 심화 상담을 안내합니다.
+            표시 가격은 부가세 포함 총액입니다. 사건의 난이도·증거 상태에 따라 표준 서비스로 진행이 어려운 경우 결제 전 또는 수임 검토 단계에서 심화 상담을 안내합니다.
           </p>
         </div>
       </section>

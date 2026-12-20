@@ -13,7 +13,7 @@ DEFENSE = {**INTAKE, "service_slug": "suspect-defense", "track": "opinion", "cla
 def test_units_multiply_fee_and_have_a_cap(client, db):
     make_user(client, db, "고객")
     c = new_case(client, **COMPLAINT, units=2)
-    assert c["fee"] == 960_000 and c["units"] == 2 and c["service_name"] == "형사 고소장 · 변호사에게 맡기기 · 고소사실 2개"
+    assert c["fee"] == 1_000_000 and c["units"] == 2 and c["service_name"] == "형사 고소장 · 변호사에게 맡기기 · 고소사실 2개"
     assert client.post("/api/v1/cases", json={**COMPLAINT, "units": 6}).status_code == 422
     # 개수 단위가 없는 상품은 개수를 무시한다
     assert new_case(client, units=3)["units"] == 1
@@ -57,7 +57,7 @@ def test_retainer_must_be_signed_before_approval(client, db):
 
     login_as(client, "고객")
     doc = client.get(f"/api/v1/cases/{c['id']}/retainer").json()
-    assert "수임약정서" in doc["text"] and "250,000원" in doc["text"]
+    assert "수임약정서" in doc["text"] and "330,000원" in doc["text"]
     wrong = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": "다른사람", "agree": True, "sha256": doc["sha256"]})
     assert wrong.status_code == 422
     stale = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "sha256": "0" * 64})
@@ -84,20 +84,20 @@ def test_extra_charge_flow(client, db):
     url = f"/api/v1/admin/cases/{c['id']}/charges"
     assert client.post(url, json={"addon": "police-appearance", "option": "제주", "note": "조사 출석"}).status_code == 400
     assert client.post(url, json={"addon": "court-appearance", "option": "수도권", "note": "기일"}).status_code == 400
-    r = client.post(url, json={"addon": "police-appearance", "option": "수도권", "note": "11/20(목) 14:00 서초경찰서"})
-    assert r.status_code == 200 and r.json()["total"] == 770_000
+    r = client.post(url, json={"addon": "police-appearance", "option": "출석 1회", "note": "11/20(목) 14:00 서초경찰서"})
+    assert r.status_code == 200 and r.json()["total"] == 1_100_000
     ch = r.json()
 
     make_user(client, db, "직원", admin=True)
-    assert client.post(url, json={"addon": "police-appearance", "option": "수도권", "note": "직원 시도"}).status_code == 403
+    assert client.post(url, json={"addon": "police-appearance", "option": "출석 1회", "note": "직원 시도"}).status_code == 403
 
     login_as(client, "고객")
     body = client.get(f"/api/v1/cases/{c['id']}").json()
     assert [x["id"] for x in body["charges"]] == [ch["id"]]
     start = client.post(f"/api/v1/cases/{c['id']}/charges/{ch['id']}/payment", json=CONSENT).json()
-    assert start["amount"] == 770_000
+    assert start["amount"] == 1_100_000
     assert client.post("/api/v1/payments/confirm", json={"order_id": start["order_id"], "payment_key": "x", "amount": 1}).status_code == 400
-    done = client.post("/api/v1/payments/confirm", json={"order_id": start["order_id"], "payment_key": "x", "amount": 770_000}).json()
+    done = client.post("/api/v1/payments/confirm", json={"order_id": start["order_id"], "payment_key": "x", "amount": 1_100_000}).json()
     assert done["status"] == "in_progress"  # 사건 단계는 그대로
     assert done["charges"][0]["status"] == "paid"
     again = client.post(f"/api/v1/cases/{c['id']}/charges/{ch['id']}/payment", json=CONSENT)
@@ -106,7 +106,7 @@ def test_extra_charge_flow(client, db):
 
 def test_pending_charge_can_be_canceled(client, db):
     c = accepted(client, db, **COMPLAINT)
-    ch = client.post(f"/api/v1/admin/cases/{c['id']}/charges", json={"addon": "police-appearance", "option": "비수도권", "note": "기일 변경 전"}).json()
+    ch = client.post(f"/api/v1/admin/cases/{c['id']}/charges", json={"addon": "police-appearance", "option": "출석 1회", "note": "기일 변경 전"}).json()
     r = client.post(f"/api/v1/admin/cases/{c['id']}/charges/{ch['id']}/cancel", json={"reason": "기일 취소"})
     assert r.status_code == 200 and r.json()["status"] == "canceled"
     login_as(client, "고객")
