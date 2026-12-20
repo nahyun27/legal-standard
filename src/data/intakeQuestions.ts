@@ -27,6 +27,10 @@ export interface Question {
   unknown?: string;
   /** 앞 질문의 답에 따라 보인다 — 숨은 질문의 답은 저장하지 않는다 */
   showIf?: { key: string; in: string[] };
+  /** 같은 page 값의 이웃 문항은 한 화면에 함께 보인다 */
+  page?: string;
+  /** 이 화면에 개수(고소사실 수) 고르기를 함께 둔다 */
+  withUnits?: boolean;
 }
 
 export const OTHER = '기타(직접 입력)';
@@ -93,7 +97,7 @@ export const INTAKE_QUESTIONS: Record<string, Question[]> = {
 
 function complaintQuestions(): Question[] {
   return [
-    { key: 'crime', label: '피해 유형', type: 'select', required: true, options: ['사기', '횡령·배임', '명예훼손', '모욕', '폭행·상해', '협박', '기타'] },
+    { key: 'crime', label: '피해 유형', type: 'select', required: true, options: ['사기', '횡령·배임', '명예훼손', '모욕', '폭행·상해', '협박', '스토킹', '기타'] },
     { key: 'occurred_on', label: '피해가 일어난 날', type: 'date', required: true, hint: '친고죄(모욕 등)는 범인을 알게 된 날부터 6개월 안에 고소해야 합니다.' },
     { key: 'damage', label: '피해 금액(재산 피해인 경우)', type: 'number' },
     { key: 'opponent_info', label: '상대방에 대해 아는 정보', type: 'textarea', placeholder: '이름, 연락처, 계좌번호, 닉네임·아이디, 주소 등 아는 대로' },

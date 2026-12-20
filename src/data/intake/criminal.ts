@@ -13,9 +13,12 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
   // ─────────────────────────── 고소장 (C01 / 변호사용 C02 고소이유서) ───────────────────────────
   complaint: [
     // 0단계 사전 확인
-    { key: 'crime_type', summary: '피해 유형', label: '어떤 피해를 입었나요?', type: 'choice', required: true,
-      options: ['사기(돈·물건)', '횡령·배임', '폭행·상해', '협박·스토킹', '명예훼손·모욕(온라인 포함)', '성범죄', '재물손괴·절도'], other: true,
-      hint: '가장 가까운 것을 골라 주세요. 성범죄·스토킹·가정폭력은 담당자가 따로 연락드려 함께 살핍니다.' },
+    { key: 'crime_type', summary: '피해 유형', label: '어떤 피해를 입었나요? (여러 개 고를 수 있어요)', type: 'multi', required: true, page: 'crime', withUnits: true,
+      options: ['사기(돈·물건)', '횡령·배임', '폭행·상해', '협박', '스토킹', '명예훼손·모욕(온라인 포함)', '성범죄', '재물손괴·절도'], other: true,
+      hint: '해당하는 것을 모두 골라 주세요. 고른 피해마다 필요한 질문이 이어집니다. 성범죄·스토킹·가정폭력은 담당자가 따로 연락드려 함께 살핍니다.' },
+    { key: 'loss_amount', summary: '피해 금액', label: '재산 피해 금액', type: 'money', unknown: '재산 피해는 없어요', page: 'crime',
+      showIf: { key: 'crime_type', in: ['사기(돈·물건)', '횡령·배임', '재물손괴·절도'] },
+      hint: '정찰가는 피해 금액 2억 원 이하 사건에 적용됩니다.' },
     { key: 'last_damage_on', summary: '마지막 피해일', label: '피해를 입은 날(여러 번이면 마지막 날)', type: 'date', required: true, unknown: '정확히 기억나지 않아요',
       hint: '대략적인 시기는 아래 사건 경위에 적어 주셔도 됩니다.' },
     { key: 'known_offender_on', summary: '범인을 안 날', label: '가해자가 누구인지 알게 된 날', type: 'date', required: true, unknown: '아직 누구인지 몰라요',
@@ -35,8 +38,6 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
       hint: '이미 불송치·불기소 결정을 받았다면 고소장 대신 이의신청·항고가 맞을 수 있어 안내해 드립니다.' },
     { key: 'lineal_ascendant', summary: '직계존속 여부', label: '가해자가 본인이나 배우자의 부모·조부모인가요?', type: 'choice', required: true,
       options: ['아니에요', '네'], hint: '이 경우 법에서 고소를 제한합니다(성폭력·가정폭력은 예외). "네"라면 담당자가 확인해 드립니다.' },
-    { key: 'count', summary: '고소사실 수', label: '고소하려는 일이 몇 가지인가요?', type: 'choice', required: true, options: ['1가지', '2가지', '3가지 이상'],
-      hint: '가해자·날짜·수법이 다르면 별개의 일로 셉니다. 2가지 이상이면 추가 비용을 안내해 드립니다.' },
     { key: 'ack_false_accusation', summary: '무고 안내 확인', label: '사실과 다른 내용으로 고소하면 무고죄로 처벌될 수 있습니다. 직접 겪은 일과 짐작하는 내용을 구분해 적어 주세요.',
       type: 'choice', required: true, options: OK },
 
@@ -87,7 +88,7 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
       showIf: { key: 'crime_type', in: ['폭행·상해'] }, options: ['있어요', '없어요', '아직 진료 중이에요'],
       hint: '진단서가 있으면 치료 기간(예: 전치 2주)을 아래 피해 칸에 적어 주세요.' },
     { key: 'threat_events', summary: '말·행동 내역', label: '어떤 말과 행동이 몇 번 있었나요?(날짜·내용·수단)', type: 'textarea', required: true,
-      showIf: { key: 'crime_type', in: ['협박·스토킹'] }, placeholder: '예: 2026. 5. 1. 문자 "…" / 2026. 5. 3. 집 앞에 찾아옴',
+      showIf: { key: 'crime_type', in: ['협박', '스토킹'] }, placeholder: '예: 2026. 5. 1. 문자 "…" / 2026. 5. 3. 집 앞에 찾아옴',
       hint: '한 줄에 한 번씩 적어 주세요. 횟수가 많으면 표(범죄일람표)로 정리해 드립니다.' },
     { key: 'defame_where', summary: '게시 장소', label: '어디에 썼거나 말했나요?', type: 'text', required: true,
       showIf: { key: 'crime_type', in: ['명예훼손·모욕(온라인 포함)'] }, placeholder: '예: ○○ 카페 게시판(URL), 단체 대화방' },
@@ -113,7 +114,6 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
     { key: 'witnesses', summary: '목격자', label: '목격자나 함께 피해를 본 사람이 있나요?', type: 'text', unknown: '없어요', placeholder: '이름·연락처' },
 
     // 5단계 피해
-    { key: 'loss_amount', summary: '피해 금액', label: '재산 피해 금액', type: 'money', unknown: '재산 피해는 없어요' },
     { key: 'loss_basis', summary: '계산 근거·회수액', label: '금액 계산 근거와 돌려받은 금액', type: 'textarea',
       placeholder: '예: 3회 이체 합계 500만 원, 그중 50만 원 돌려받음' },
     { key: 'harm', summary: '신체·정신 피해', label: '몸이나 마음에 생긴 피해', type: 'textarea', placeholder: '예: 불면으로 정신건강의학과 진료 중' },

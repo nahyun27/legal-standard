@@ -3,6 +3,9 @@ import { lowestAmount, optionOf } from '@/data/services';
 
 export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 
+/** 개수 상품(고소사실 등)의 수임료: 1개 기준가 + 1개 늘 때마다 기준가의 50%(백엔드 catalog.Product.fee 와 같게) */
+export const unitFee = (base: number, units: number) => Math.round(base * (1 + 0.5 * (Math.max(1, units) - 1)));
+
 /**
  * 상품 가격 한 줄 표기(VAT 별도 표시는 호출하는 쪽에서). 선택지(방식·단계·장수 구간)를 주면 그 가격,
  * 안 주면 두 방식을 "서면만 55,000원 / 맡기기 450,000원"처럼 함께 보여 준다.

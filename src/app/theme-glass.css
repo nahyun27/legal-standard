@@ -108,6 +108,7 @@ a.card:hover, .journey-row:hover, .pt-card:hover { box-shadow: var(--glass-shado
 /* 선택 칩 */
 .opt-chip { background: rgba(255, 255, 255, .7); border-color: rgba(20, 33, 61, .12); backdrop-filter: blur(8px); }
 .opt-chip:hover { border-color: rgba(31, 55, 110, .5); background: #fff; }
+.opt-chip.on, .opt-chip.on:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
 
 /* ── 크라프트 → 유리 태그 ─────────────────────────── */
 .swingtag, .price-panel-tag {

@@ -50,7 +50,7 @@ class Product:
     needs_claim_amount: bool = False
     labels: dict[str, str] = field(default_factory=dict)  # self/atty 외 선택지의 이름
     retainer_options: tuple[str, ...] = ("atty",)  # 전자 수임약정이 필요한 선택지
-    unit_label: str | None = None  # 개수 단위(예: 고소사실). 있으면 수임료 = 단가 × 개수
+    unit_label: str | None = None  # 개수 단위(예: 고소사실). 있으면 수임료 = 단가 × (1 + 0.5 × (개수 − 1))
     max_units: int = 1
     addons: tuple[Addon, ...] = ()
     screening: tuple[Screen, ...] = ()
@@ -60,7 +60,9 @@ class Product:
         return self.fees is None
 
     def fee(self, option: str | None, units: int = 1) -> int:
-        return (self.fees or {}).get(option or "", 0) * max(1, units)
+        """개수 상품은 1개 기준가에 1개 늘 때마다 기준가의 50%를 더한다(2개 = 1.5배, 3개 = 2배)."""
+        base = (self.fees or {}).get(option or "", 0)
+        return round(base * (1 + 0.5 * (max(1, units) - 1)))
 
     def label(self, option: str | None) -> str:
         return self.labels.get(option or "") or TRACK_LABEL.get(option or "", "")

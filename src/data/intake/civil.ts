@@ -112,6 +112,8 @@ export const CIVIL_QUESTIONS: Record<string, Question[]> = {
     { key: 'next_step', summary: '불이행 시 계획', label: '기한 안에 이행하지 않으면 어떻게 할 계획인가요?', type: 'choice', required: true,
       options: ['지급명령·소송', '가압류', '임차권등기명령', '형사고소 검토', '아직 정하지 않았어요'],
       hint: '어느 쪽이든 문서에는 "법적 조치를 취할 수 있다"는 정도로만 적습니다.' },
+    { key: 'tone', summary: '문서 어조', label: '어떤 어조로 쓸까요?', type: 'choice', required: true, options: ['원만한 해결', '표준', '강경 대응'],
+      hint: '관계를 이어가야 하는 상대라면 원만하게, 여러 번 미뤘다면 강경하게. 어느 쪽이든 사실과 요구만 적고 과장하거나 위협하지 않습니다.' },
     { key: 'reply_channel', summary: '답변 방법', label: '상대방에게 어떻게 답을 받을까요?', type: 'choice', options: ['서면', '전화', '이메일'] },
     // 6단계 자료
     { key: 'materials', summary: '가진 자료', label: '가지고 있는 자료', type: 'multi',
@@ -119,7 +121,7 @@ export const CIVIL_QUESTIONS: Record<string, Question[]> = {
       hint: '파일은 증거 자료 단계에서 올립니다. 내용증명에는 원칙적으로 첨부하지 않고 사실 대조에만 씁니다.' },
     // 7단계 발송
     { key: 'send_method', summary: '발송 방법', label: '어떻게 발송하시겠어요?', type: 'choice', required: true,
-      options: ['우체국 창구', '인터넷우체국'], showIf: { key: 'sender_track', in: ['본인 명의(직접 발송)'] },
+      options: ['우체국 창구', '인터넷우체국'],
       hint: '고른 방법에 맞춰 발송 안내서를 드립니다. 받은 날짜를 증명하려면 배달증명을 함께 신청하는 것이 좋습니다.' },
   ],
 

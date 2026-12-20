@@ -12,7 +12,7 @@ import type { Service } from '@/data/types';
 import { TrustSeal } from '@/components/ui';
 import { bandFor, optionOf, optionTitle, orderOptions, serviceTitle } from '@/data/services';
 import { api, fmtSize, upload, type CaseDetail, type Quote } from '@/lib/api';
-import { koreanMoney, priceText, won } from '@/lib/format';
+import { koreanMoney, priceText, won, unitFee } from '@/lib/format';
 import { countPdfPages } from '@/lib/pdfPages';
 import { NO_CONSENTS, consentsOk, startPayment, type Consents, type PayMethod } from '@/lib/payment';
 
@@ -49,23 +49,32 @@ const EMPTY: Draft = { step: 0, clientName: '', phone: '', opponent: '', amount:
 const digits = (s: string) => s.replace(/\D/g, '');
 
 /** parentId: "다음 단계 이어서 신청"이면 이전 사건 id — 상대방·청구액·사실관계를 채워서 시작한다 */
+const SHARED_KEYS = new Set([
+  'sender_name', 'sender_phone', 'sender_track', 'recipient_name', 'creditor_name', 'debtor_name', 'tenant_name', 'landlord_name', 'applicant_name',
+  'complainant_name', 'complainant_phone', 'applicant_phone', 'petitioner_name', 'petitioner_phone', 'offender_name', 'suspect_name', 'defendant_name',
+]);
+const SELF_ONLY_KEYS = new Set(['filing_method', 'send_method']);
+
 export default function IntakeForm({ service, parentId, initialTrack }: { service: Service; parentId?: number; initialTrack?: string }) {
   const key = `intake:${service.slug}${parentId ? `:from${parentId}` : ''}`;
   const questions = questionsFor(service.slug);
+  const [qIdx, setQIdx] = useState(0);
   const router = useRouter();
   const { user, ready } = useAuth();
   const [d, setD] = useState<Draft>(EMPTY);
   // 앞 답에 따라 열리는 질문 — 숨은 질문은 검사·저장하지 않는다
-  const visibleQs = questions.filter((q) => isVisible(q, questions, d.answers));
+  // 첫 단계(당사자 정보·진행 방식)에서 이미 받은 것은 다시 묻지 않는다. 접수·발송 방법은 직접 제출하는 경우에만 묻는다.
   const [files, setFiles] = useState<File[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const sumRef = useRef<HTMLDListElement>(null);
   const isQuote = service.price?.kind === 'quote';
   const options = orderOptions(service);
   const track = optionOf(service, d.track) ?? (options.length === 1 ? options[0] : undefined);
+  const visibleQs = questions.filter((q) => isVisible(q, questions, d.answers) && !SHARED_KEYS.has(q.key) && (!SELF_ONLY_KEYS.has(q.key) || track?.key === 'self'));
   const trackKey = track?.key; // 견적 요청의 의존값 — 선택지 객체는 렌더마다 새로 만들어지므로 키로 비교한다
   const units = service.unitCount ? Math.min(Math.max(1, d.units ?? 1), service.unitCount.max) : 1;
   const screenAnswers = d.screening ?? {};
@@ -202,10 +211,33 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   }
 
   const step = d.step;
+  // 사건 내용은 한 화면에 한 질문씩(토스처럼) — 청구 금액 → 문진 문항 → 마지막에 자유 서술
+  const items: string[] = [...(service.claimRequired ? ['@amount'] : [])];
+  for (const q of visibleQs) {
+    const id = q.page ? `pg:${q.page}` : q.key;
+    if (!items.includes(id)) items.push(id);
+  }
+  items.push('@facts');
+  const qsOf = (id: string) => (id.startsWith('pg:') ? visibleQs.filter((q) => `pg:${q.page}` === id) : visibleQs.filter((q) => q.key === id));
+  const qi = Math.min(qIdx, items.length - 1);
+  const itemOk = (k: string) =>
+    k === '@amount' ? !!digits(d.amount)
+    : k === '@facts' ? d.facts.trim().length >= 10
+    : qsOf(k).every((q) => !q.required || answered(q, d.answers[q.key]));
   const canNext =
     step === 0 ? d.clientName.trim().length >= 2 && digits(d.phone).length >= 10 && (isQuote || !!track) && screenOk
-    : step === 1 ? (!service.claimRequired || !!digits(d.amount)) && d.facts.trim().length >= 10 && visibleQs.every((q) => !q.required || answered(q, d.answers[q.key]))
+    : step === 1 ? itemOk(items[qi])
     : true;
+  const curKey = step === 1 ? (qsOf(items[qi])[0]?.key ?? items[qi]) : '';
+  const curAnswer = d.answers[curKey] ?? '';
+  useEffect(() => {
+    const row = sumRef.current?.querySelector<HTMLElement>(`[data-k="${curKey}"]`);
+    if (row && sumRef.current) sumRef.current.scrollTo({ top: row.offsetTop - sumRef.current.offsetTop - 40, behavior: 'smooth' });
+  }, [curKey, curAnswer]);
+  const nextItem = () => {
+    if (qi < items.length - 1) { setQIdx(qi + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else go(2);
+  };
   const consentOk = isQuote || consentsOk(consents);
   const setAnswer = (k: string, v: string) => setD({ ...d, answers: { ...d.answers, [k]: v } });
 
@@ -225,9 +257,10 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
       <div className="progress"><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
 
       {parentNo && <p className="notice" style={{ marginBottom: 16 }}>{parentNo} 사건의 정보로 채웠습니다. 바뀐 내용만 고쳐 주세요.</p>}
-      <form key={step} className="intake-step" onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1 && canNext) go(step + 1); }}>
+      <form key={step === 1 ? `1-${items[qi]}` : step} className={`intake-step${step === 1 ? ' one-q' : ''}`} onSubmit={(e) => { e.preventDefault(); if (!canNext) return; if (step === 1) nextItem(); else if (step < STEPS.length - 1) go(step + 1); }}>
         {step === 0 && (
           <>
+            {service.intakeNotice && <p className="notice intake-notice">{service.intakeNotice}</p>}
             {service.screenQuestions && (
               <fieldset className="field screen-qs">
                 <legend className="label">정찰가로 맡는 조건 확인</legend>
@@ -270,18 +303,6 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
                 </span>
               </div>
             )}
-            {service.unitCount && (
-              <div className="field">
-                <label htmlFor="un">{service.unitCount.label} 수</label>
-                <select id="un" value={units} onChange={(e) => { const n = Number(e.target.value); setD((cur) => ({ ...cur, units: n })); }}>
-                  {Array.from({ length: service.unitCount.max }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}개</option>)}
-                </select>
-                <span className="hint">
-                  가격은 {service.unitCount.label} 1개 기준이고 개수만큼 곱합니다(예: 사기와 명예훼손을 함께 고소하면 2개).{' '}
-                  {service.unitCount.max}개를 넘으면 심화 사건 상담으로 신청해 주세요.
-                </span>
-              </div>
-            )}
             <div className="field"><label htmlFor="cn">의뢰인 성명</label><input id="cn" value={d.clientName} onChange={set('clientName')} required autoComplete="name" /></div>
             <div className="field"><label htmlFor="ph">연락처</label><input id="ph" value={d.phone} onChange={set('phone')} required type="tel" autoComplete="tel" placeholder="010-0000-0000" /></div>
             <div className="field">
@@ -295,17 +316,50 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         )}
         {step === 1 && (
           <>
-            <div className="field">
-              <label htmlFor="am">청구 금액(소가){service.claimRequired ? '' : ' (해당 시)'}</label>
-              <input id="am" value={d.amount} onChange={set('amount')} inputMode="numeric" placeholder="예: 5,000,000" required={service.claimRequired} />
-              <span className="hint">{digits(d.amount) ? <b className="money-read">{koreanMoney(Number(digits(d.amount)))}</b> : null}{digits(d.amount) ? ' · ' : ''}인지대·송달료 등 실비 계산에 사용합니다.</span>
-            </div>
-            <div className="field">
-              <label htmlFor="fa">무슨 일이 있었나요?</label>
-              <textarea id="fa" value={d.facts} onChange={set('facts')} placeholder="언제, 누구와, 무슨 일이 있었는지 날짜순으로 적어 주세요." maxLength={10000} />
-              <span className="hint">{d.facts.length.toLocaleString()} / 10,000자</span>
-            </div>
-            {visibleQs.map((q) => <IntakeQuestion key={q.key} q={q} value={d.answers[q.key] ?? ''} onChange={(v) => setAnswer(q.key, v)} />)}
+            <p className="q-count">{qi + 1} / {items.length}</p>
+            <div className="q-bar"><span style={{ width: `${((qi + 1) / items.length) * 100}%` }} /></div>
+            {items[qi] === '@amount' && (
+              <div className="field">
+                <label htmlFor="am">청구 금액(소가)</label>
+                <input id="am" value={d.amount} onChange={set('amount')} inputMode="numeric" placeholder="예: 5,000,000" required autoFocus />
+                <span className="hint">{digits(d.amount) ? <b className="money-read">{koreanMoney(Number(digits(d.amount)))}</b> : null}{digits(d.amount) ? ' · ' : ''}인지대·송달료 등 실비 계산에 사용합니다.</span>
+              </div>
+            )}
+            {items[qi] === '@facts' && (
+              <div className="field">
+                <label htmlFor="fa">마지막으로, 변호사가 꼭 알아야 할 내용이 있나요?</label>
+                <textarea id="fa" value={d.facts} onChange={set('facts')} placeholder="앞에서 답하지 못한 사정, 날짜순 경위, 걱정되는 점을 자유롭게 적어 주세요." maxLength={10000} autoFocus />
+                <span className="hint">10자 이상 · {d.facts.length.toLocaleString()} / 10,000자</span>
+              </div>
+            )}
+            {qsOf(items[qi]).map((q) => (
+              <div key={q.key}>
+                <IntakeQuestion
+                  q={q}
+                  value={d.answers[q.key] ?? ''}
+                  onChange={(v) => {
+                    setAnswer(q.key, v);
+                    // 한 화면에 한 질문이고 하나 고르는 질문이면 고르면 바로 다음으로(기타 직접 입력은 제외)
+                    if (!q.page && (q.type === 'choice' || q.type === 'select') && v && !v.startsWith('기타: ')) setTimeout(nextItem, 220);
+                  }}
+                />
+                {q.withUnits && service.unitCount && (
+              <div className="field">
+                <label htmlFor="un">{service.unitCount.label} 수</label>
+                <select id="un" value={units} onChange={(e) => { const n = Number(e.target.value); setD((cur) => ({ ...cur, units: n })); }}>
+                  {Array.from({ length: service.unitCount.max }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}개</option>)}
+                </select>
+                <span className="hint">
+                  가격은 {service.unitCount.label} 1개 기준이고, 1개 늘 때마다 기준 가격의 50%가 더해집니다(예: 사기와 명예훼손을 함께 고소하면 2개 → 1.5배).{' '}
+                  {service.unitCount.max}개를 넘으면 심화 사건 상담으로 신청해 주세요.
+                </span>
+              </div>
+                )}
+              </div>
+            ))}
+            {qsOf(items[qi]).some((q) => q.key === 'loss_amount') && Number(digits(d.answers.loss_amount ?? '')) > 200_000_000 && (
+              <p className="notice warn">피해 금액이 2억 원을 넘으면 정찰가로 진행하기 어렵습니다. <a href="/services/advanced" className="link">심화 사건 상담</a>으로 신청해 주세요.</p>
+            )}
           </>
         )}
         {step === 2 && (
@@ -375,7 +429,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         {busy && <p className="sub" role="status" style={{ marginBottom: 10 }}>{busy}</p>}
 
         <div className="form-actions">
-          <button type="button" className="btn btn-ghost" disabled={step === 0 || !!busy} onClick={() => go(step - 1)}>이전</button>
+          <button type="button" className="btn btn-ghost" disabled={step === 0 || !!busy} onClick={() => (step === 1 && qi > 0 ? setQIdx(qi - 1) : go(step - 1))}>이전</button>
           {step < STEPS.length - 1 ? (
             <button type="submit" className="btn btn-primary" disabled={!canNext}>다음</button>
           ) : !ready ? (
@@ -420,22 +474,25 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
           })}
         </ol>
         <span className="eyebrow" style={{ marginBottom: 0 }}>실시간 요약</span>
-        <dl className="sum-list live-sum">
+        <dl className="sum-list live-sum" ref={sumRef}>
           {options.length > 1 && <div><dt>{optionTitle(service)}</dt><dd>{track?.label ?? '—'}</dd></div>}
           {service.unitCount && <div><dt>{service.unitCount.label}</dt><dd>{units}개</dd></div>}
           <div><dt>의뢰인</dt><dd>{d.clientName || '—'}</dd></div>
           <div><dt>상대방</dt><dd>{d.opponent || '—'}</dd></div>
           {(service.claimRequired || d.amount) && <div><dt>청구 금액</dt><dd>{digits(d.amount) ? koreanMoney(Number(digits(d.amount))) : '—'}</dd></div>}
           {visibleQs.filter((q) => answered(q, d.answers[q.key])).map((q) => (
-            <div key={q.key}><dt>{q.summary ?? q.label}</dt><dd>{d.answers[q.key]}</dd></div>
+            // 새로 답한 줄은 미끄러져 들어오고, 답이 바뀌면 값이 한 번 반짝인다(key 를 값으로)
+            <div key={q.key} className={step === 1 && qsOf(items[qi]).some((x) => x.key === q.key) ? 'is-cur' : ''} data-k={q.key}>
+              <dt>{q.summary ?? q.label}</dt><dd key={d.answers[q.key]}>{d.answers[q.key]}</dd>
+            </div>
           ))}
           <div><dt>첨부 자료</dt><dd>{files.length ? `${files.length}개` : '—'}</dd></div>
         </dl>
         <div className="sum-total">
           <span>{isQuote ? '수임료' : step === 3 && quote ? '결제 총액' : '정찰가'}</span>
-          <b>{isQuote ? '개별 견적' : step === 3 && quote ? won(quote.total) : track ? won(track.amount * units) : priceText(service)}</b>
+          <b key={`${track?.key}-${units}-${quote?.total ?? ''}`} className="sum-pop">{isQuote ? '개별 견적' : step === 3 && quote ? won(quote.total) : track ? won(unitFee(track.amount, units)) : priceText(service)}</b>
         </div>
-        {!isQuote && step < 3 && <p className="sub" style={{ marginTop: 6 }}>부가세·실비는 마지막 단계에서 항목별로 계산됩니다.</p>}
+        {!isQuote && step < 3 && <p className="sub" style={{ marginTop: 6 }}>가격은 부가세 포함이에요. 실비가 있으면 마지막 단계에서 계산합니다.</p>}
         <p className="autosave"><CloudCheck size={14} /> 입력 내용이 이 브라우저에 자동 저장됩니다</p>
       </div>
       <div className="price-panel-trust"><TrustSeal /></div>

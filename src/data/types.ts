@@ -81,8 +81,10 @@ export interface Service {
   /** 정찰가로 맡는 조건(피의사건 등) — 설명 한 줄과 문진 문항 */
   screening?: string;
   screenQuestions?: ScreenQuestion[];
-  /** 개수 단위(고소사실 등) — 수임료 = 단가 × 개수(백엔드 catalog.unit_label·max_units 와 같게) */
+  /** 개수 단위(고소사실 등) — 수임료 = 단가 × (1 + 0.5 × (개수 − 1))(백엔드 catalog.unit_label·max_units 와 같게) */
   unitCount?: { label: string; max: number };
+  /** 문진 맨 앞에 보여 줄 정찰가 적용 조건 */
+  intakeNotice?: string;
   /** 진열 카드 우상단의 크라프트 미니태그 */
   tag?: string;
   /** 진열 카드 아래 칩(납기·연계 등) */

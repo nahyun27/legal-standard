@@ -30,7 +30,7 @@ TEMPLATES: dict[str, DraftTemplate] = {
         title="고소장",
         placeholder=False,
         instructions=(
-            "수사기관(경찰서)에 내는 고소장. 고소사실 1개 기준 — 문진 count 가 2가지 이상이면 고소사실마다 범죄사실을 나누고, 범죄사실 수가 count 와 맞는지 확인한다. "
+            "수사기관(경찰서)에 내는 고소장. 고소사실 1개 기준 — 사건의 고소사실 수(units)가 2개 이상이면 고소사실마다 범죄사실을 나누고, 범죄사실 수가 units 와 맞는지 확인한다. "
             "범죄사실은 공소사실 형식(일시·장소·행위·결과)으로, 죄명별 구성요건이 드러나게 쓴다 — "
             "사기: 기망행위·착오·처분행위·재산상 이익·편취의 고의(당시 변제 의사·능력이 없었음을 보여 주는 사정). "
             "횡령·배임: 위탁관계에 따른 보관(사무처리자 지위)·불법영득의사(임무위배). "
@@ -53,11 +53,11 @@ TEMPLATES: dict[str, DraftTemplate] = {
                     "multiple_offenders 가 여러 명이면 피고소인 1, 2로 나누고 offenders_roles 를 반영한다. 없는 항목은 [확인 필요]."),
             Section("purpose", "고소취지",
                     "고정 문구: '고소인은 피고소인을 [죄명]([적용법조])죄로 고소하오니 철저히 수사하여 엄벌하여 주시기 바랍니다.' "
-                    "죄명은 문진 crime_type 에서 정하되 구체 죄명·적용법조가 문진으로 확정되지 않으면 [죄명 확인 필요]·[적용법조 확인 필요]로 둔다."),
+                    "죄명은 문진 crime_type 에서 정하되(여러 개면 죄명마다 고소사실을 나눠 적고 고소취지에 모두 적는다) 구체 죄명·적용법조가 문진으로 확정되지 않으면 [죄명 확인 필요]·[적용법조 확인 필요]로 둔다."),
             Section("facts", "범죄사실",
                     "[전제사실] 당사자가 알게 된 경위·관계·기간 등 배경 2~3문장 — 문진 relationship, timeline 앞부분. "
                     "[범죄사실] 공소사실 형식 '피고소인은 [일시]경 [장소]에서, …하여 …하였다.' — 문진 when·where 와 유형별 답: "
-                    "사기 fraud_deception·fraud_transfers, 횡령·배임 embezzle_detail, 폭행·상해 assault_injury·assault_diagnosis, 협박·스토킹 threat_events(범죄일람표), "
+                    "사기 fraud_deception·fraud_transfers, 횡령·배임 embezzle_detail, 폭행·상해 assault_injury·assault_diagnosis, 협박·스토킹 threat_events(범죄일람표; 스토킹은 스토킹범죄의 처벌 등에 관한 법률의 지속성·반복성이 드러나게), "
                     "명예훼손·모욕 defame_where·defame_text·defame_audience·defame_identifiable·defame_truth, 기타 other_detail. 피해액은 loss_amount. "
                     "'○월 중순경'처럼 대략인 답은 그대로 쓰고 날짜를 만들지 않는다."),
             Section("relationship", "고소이유 — 당사자의 관계",

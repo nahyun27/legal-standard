@@ -1634,3 +1634,43 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .jstep.soon, .roadmap li.soon { opacity: .45; filter: grayscale(1); }
 .jstep.soon a { pointer-events: none; }
 .soon-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--mist); border: 1px solid var(--line); font-size: .72rem; font-weight: 600; color: var(--muted); }
+
+/* 사건 내용 — 한 화면에 한 질문 */
+.intake-step.one-q { min-height: 320px; animation: qIn .28s var(--ease-out, ease) both; }
+@keyframes qIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.one-q .q-count { font-size: .78rem; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+.one-q .q-bar { height: 3px; border-radius: 3px; background: var(--line); margin-bottom: 26px; overflow: hidden; }
+.one-q .q-bar span { display: block; height: 100%; background: var(--sky, #1f376e); transition: width .25s; }
+.one-q .field > label { font-size: 1.25rem; font-weight: 700; line-height: 1.45; margin-bottom: 14px; display: block; }
+@media (prefers-reduced-motion: reduce) { .intake-step.one-q { animation: none; } }
+
+/* 실시간 요약 — 답하면 바로 들어오고 바뀌면 반짝 */
+.live-sum { position: relative; }
+.live-sum > div { animation: sumIn .35s var(--ease-out, ease) both; border-radius: 8px; padding: 2px 6px; margin: 0 -6px; transition: background .25s; }
+.live-sum > div.is-cur { background: rgba(31, 55, 110, .07); }
+.live-sum dd { animation: sumFlash .7s ease both; }
+@keyframes sumIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sumFlash { 0% { color: var(--tag); background: rgba(184, 151, 90, .18); } 100% { color: inherit; background: transparent; } }
+.sum-pop { display: inline-block; animation: sumPop .4s var(--ease-spring, ease) both; }
+@keyframes sumPop { from { transform: scale(.92); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .live-sum > div, .live-sum dd, .sum-pop { animation: none; } }
+.intake-notice { margin-bottom: 18px; font-weight: 600; }
+.notice.warn { border-color: #e8c98a; background: #fbf3e2; color: #7a5a1c; margin-top: 12px; }
+.one-q .field + .field { margin-top: 18px; }
+
+/* 문진 가독성 — 질문은 크게, 안내는 읽기 편한 크기, 항목 사이는 넉넉하게 */
+.one-q .field { margin-bottom: 0; }
+.one-q > div + div, .one-q .field + .field { margin-top: 28px; }
+.one-q > div + div .field > label, .one-q .field + .field > label { font-size: 1.05rem; margin-bottom: 10px; }
+.one-q .hint { display: block; font-size: .86rem; line-height: 1.65; color: var(--ink-soft); margin-top: 8px; }
+.one-q .field > label + .hint { margin: -4px 0 14px; }
+.one-q .opt-chips { gap: 10px; }
+.one-q .opt-chips > * { font-size: .95rem; }
+.one-q .notice.warn { font-size: .9rem; line-height: 1.6; }
+.intake-step .field + .field { margin-top: 20px; }
+.intake-step .hint { line-height: 1.6; }
+.intake-notice { font-size: .92rem; line-height: 1.65; }
+.live-sum { gap: 10px; }
+.live-sum dt { font-size: .84rem; }
+.live-sum dd { font-size: .88rem; line-height: 1.5; }
+.form-actions { margin-top: 32px; }

@@ -245,6 +245,7 @@ export const SERVICES: Service[] = [
     ],
     addons: [{ label: '고소인 조사 출석 동행', per: '1회당', options: [{ label: '출석 1회', amount: 1_100_000 }] }],
     unitCount: { label: '고소사실', max: 5 },
+    intakeNotice: '정찰가는 피해 금액 2억 원 이하, 고소사실 5개 이하 사건에만 적용됩니다. 이를 넘으면 심화 사건 상담으로 안내해 드립니다.',
     chips: ['5영업일 안에 완성', '불송치 이의신청과 연결'],
     includes: ['고소장 작성', '구성요건·증거목록 검토', '변호사 검토', '1회 수정'],
     excludes: ['피의자 측과의 합의 협상'],
