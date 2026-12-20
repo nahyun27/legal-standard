@@ -260,3 +260,34 @@ aside.price-panel { background: transparent; box-shadow: none; border: 0; backdr
 .intake-band { position: sticky; top: 56px; z-index: 20; margin: -26px -28px 18px; padding: 18px 28px 2px; background: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-bottom: 1px solid rgba(20, 33, 61, .06); }
 .intake-band .progress { margin-bottom: 14px; }
 @media (max-width: 560px) { .intake-band { margin: -20px -16px 14px; padding: 14px 16px 2px; } }
+
+/* 모바일 문진: 단계는 한 줄 글로, 진행 막대는 하나로, 요약은 문진 아래 + 하단 가격 띠 */
+.band-now, .intake-mbar { display: none; }
+@media (max-width: 620px) {
+  .intake-band .intake-steps { display: none; }
+  .band-now { display: block; margin: 0 0 10px; font-size: .9rem; font-weight: 700; color: var(--ink); }
+  .band-now b { color: var(--tag); margin-right: 4px; }
+  .band-now span { color: var(--muted); font-weight: 500; }
+  .q-flow .q-progress { display: none; }
+  .intake-band { top: 56px; padding-top: 14px; }
+}
+@media (max-width: 900px) {
+  .intake-layout .price-panel { order: 2; }
+  .intake-layout .intake-summary .prog-steps { display: none; }
+  .intake-mbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid rgba(20, 33, 61, .1); box-shadow: 0 -8px 24px -16px rgba(20, 33, 61, .3); font-size: .86rem; color: var(--muted); }
+  .intake-mbar b { margin-left: 6px; font-size: 1.1rem; color: var(--tag); }
+  .intake-mbar button { border: 1px solid rgba(20, 33, 61, .16); background: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 700; color: var(--ink); }
+  .intake-layout { padding-bottom: 90px; }
+}
+
+/* 금액 입력: 바깥 틀 하나만 보이게(안쪽 칸 테두리 제거) */
+.money-input { padding: 0 16px 0 0; flex-wrap: nowrap; }
+.money-input input, .field .money-input input { border: 0; box-shadow: none; background: transparent; min-width: 0; }
+.money-input:focus-within { border-color: var(--ink-soft); }
+
+/* 문진 페이지: 안내 문구와 문진 카드 사이 여백 줄이기 */
+.intake-layout.detail-page { padding-top: 8px; }
+@media (max-width: 900px) {
+  .page-hero:has(+ .container .intake-layout) { padding-block: 28px 20px; }
+  .intake-layout.detail-page { padding-top: 0; }
+}

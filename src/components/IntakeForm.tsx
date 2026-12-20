@@ -257,7 +257,8 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
           </li>
         ))}
       </ol>
-      <div className="progress"><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
+      <p className="band-now"><b>{step + 1}/{STEPS.length}</b> {STEPS[step]}{step === 1 && <span> · 질문 {Math.min(qi + 1, items.length)}/{items.length}</span>}</p>
+      <div className="progress"><span style={{ width: `${((step + (step === 1 ? (qi + 1) / items.length : 1)) / STEPS.length) * 100}%` }} /></div>
       </div>
 
       {parentNo && <p className="notice" style={{ marginBottom: 16 }}>{parentNo} 사건의 정보로 채웠습니다. 바뀐 내용만 고쳐 주세요.</p>}
@@ -516,6 +517,11 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
       </div>
       <div className="price-panel-trust"><TrustSeal /></div>
     </aside>
+    {/* 모바일: 요약은 문진 아래로 내리고, 가격은 하단 띠로 늘 보여 준다 */}
+    <div className="intake-mbar">
+      <span>{isQuote ? '수임료' : step === 3 && quote ? '결제 총액' : '정찰가'} <b>{isQuote ? '개별 견적' : step === 3 && quote ? won(quote.total) : track ? won(unitFee(track.amount, units)) : priceText(service)}</b></span>
+      <button type="button" onClick={() => document.querySelector('.intake-summary')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>요약 보기</button>
+    </div>
     </div>
   );
 }
