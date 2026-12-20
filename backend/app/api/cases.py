@@ -37,6 +37,15 @@ CONSENT_ITEMS = {
     "agree_withdrawal": "결제 후 7일 이내 청약철회가 가능하나, 담당 변호사가 수임을 확정하고 업무를 시작한 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한될 수 있음을 안내받았습니다. 수임이 확정되지 않으면 전액 환불됩니다.",
 }
 
+# 접수 전 확인 및 동의(시안 v6, 초안 — 법무법인 확정 필요). 문안을 바꾸면 INTAKE_CONSENT_VERSION 을 올린다.
+INTAKE_CONSENT_VERSION = "2026-12-20"
+INTAKE_CONSENTS = {
+    "terms": "이용약관에 동의합니다.",
+    "privacy": "개인정보 수집·이용에 동의합니다. 민감정보가 필요한 사건은 접수 후 따로 동의를 받습니다.",
+    "retainer": "수임 검토 후 전자 수임약정을 체결하는 데 동의합니다.",
+    "genai": "서면의 초안 작성과 자료 정리에 생성형 인공지능 서비스가 활용될 수 있고, 결과물은 담당 변호사가 검토·수정하여 제공한다는 점에 동의합니다.",
+}
+
 router = APIRouter(tags=["cases"])
 
 EVIDENCE_OPEN = (CaseStatus.PENDING_PAYMENT, CaseStatus.REVIEWING, CaseStatus.IN_PROGRESS)
@@ -161,6 +170,8 @@ def create_case(payload: IntakeIn, request: Request, user: User = Depends(get_on
     track = check_track(product, payload.track)
     units = check_units(product, payload.units)
     check_screening(product, payload.screening)
+    if not all(payload.intake_consents.get(k) for k in INTAKE_CONSENTS):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="확인 및 동의 항목에 모두 동의해 주세요.")
     if product.needs_claim_amount and not payload.claim_amount:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="청구 금액을 입력해 주세요.")
 
@@ -177,7 +188,8 @@ def create_case(payload: IntakeIn, request: Request, user: User = Depends(get_on
         db.add(c)
     c.track, c.units, c.service_name = track, units, service_name(product, track, units)
     c.intake = {"client_name": payload.client_name, "phone": payload.phone, "facts": payload.facts, "answers": payload.answers,
-                **({"screening": payload.screening} if product.screening else {})}
+                **({"screening": payload.screening} if product.screening else {}),
+                "consents": {"version": INTAKE_CONSENT_VERSION, "agreed_at": now().isoformat(), "items": INTAKE_CONSENTS}}
     c.opponent_name = (payload.opponent_name or "").strip() or None
     c.opponent_key = name_key(c.opponent_name)
     c.parent_case_id = payload.parent_case_id

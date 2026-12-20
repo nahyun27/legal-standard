@@ -353,3 +353,5 @@ aside.price-panel { background: transparent; box-shadow: none; border: 0; backdr
   body:has(.is-sheet) .intake-mbar { display: none; }
 }
 @media (max-width: 900px) { .intake-layout aside.price-panel.is-sheet { margin: 0 !important; bottom: 0 !important; top: auto !important; } }
+.intake-agree legend { font-weight: 800; font-size: .95rem; padding: 0 6px; }
+.intake-agree .consent-long span { line-height: 1.55; }

@@ -24,6 +24,13 @@ import { NO_CONSENTS, consentsOk, startPayment, type Consents, type PayMethod } 
  * 금액은 서버 견적(/catalog/quote)만 보여주고, 결제도 서버가 사건에 고정한 금액으로만 한다.
  * 두 방식이 있는 상품은 첫 단계에서 방식(서면만 받기 / 변호사에게 맡기기)을 고른다 — 상품 페이지에서 고른 방식이 기본값.
  */
+// 접수 전 확인 및 동의(시안 v6). 문안을 바꾸면 서버 INTAKE_CONSENTS 와 버전을 같이 바꾼다.
+const INTAKE_AGREE = [
+  { key: 'terms', label: '이용약관에 동의합니다.' },
+  { key: 'privacy', label: '개인정보 수집·이용에 동의합니다. 민감정보가 필요한 사건은 접수 후 따로 동의를 받습니다.' },
+  { key: 'retainer', label: '수임 검토 후 전자 수임약정을 체결하는 데 동의합니다.' },
+  { key: 'genai', label: '서면의 초안 작성과 자료 정리에 생성형 인공지능 서비스가 활용될 수 있고, 결과물은 담당 변호사가 검토·수정하여 제공한다는 점에 동의합니다.' },
+] as const;
 const STEPS = ['당사자 정보', '사건 내용', '증거 자료', '총액 확인'] as const;
 const STEP_DESC = [
   '의뢰인과 상대방을 적어 주세요.',
@@ -85,6 +92,8 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   const screenOk = !service.screenQuestions || service.screenQuestions.every((q) => screenAnswers[q.key] === q.required);
   const [pagesNote, setPagesNote] = useState<string | null>(null);
   const [consents, setConsents] = useState<Consents>(NO_CONSENTS);
+  const [agreeIn, setAgreeIn] = useState<Record<string, boolean>>({});
+  const agreeAll = INTAKE_AGREE.every((a) => agreeIn[a.key]);
   const [method, setMethod] = useState<PayMethod>('card');
   const [parentNo, setParentNo] = useState<string | null>(null);
 
@@ -188,6 +197,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
           // 질문 라벨로 저장 — 관리자 검수 화면에 그대로 보인다
           answers: Object.fromEntries(visibleQs.filter((q) => answered(q, d.answers[q.key])).map((q) => [q.label, d.answers[q.key]])),
           parent_case_id: parentId ?? null,
+          intake_consents: Object.fromEntries(INTAKE_AGREE.map((a) => [a.key, !!agreeIn[a.key]])),
           source: document.referrer ? new URL(document.referrer).hostname.slice(0, 100) : null,
         }),
       });
@@ -288,7 +298,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
       : qsOf(id).map((q) => { const v = d.answers[q.key] ?? ''; return q.type === 'money' && digits(v) ? koreanMoney(Number(digits(v))) : clean(v); }).filter(Boolean).join(' · ');
     return t || '건너뜀';
   };
-  const consentOk = isQuote || consentsOk(consents);
+  const consentOk = agreeAll && (isQuote || consentsOk(consents));
   const setAnswer = (k: string, v: string) => setD({ ...d, answers: { ...d.answers, [k]: v } });
 
   return (
@@ -498,6 +508,21 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
                 ? `실비(${service.costs.join(', ')})는 결제 금액에 포함되어 있지 않습니다. 필요한 금액은 진행하면서 미리 안내해 드립니다.`
                 : `실비는 결제 금액에 포함되어 있지 않습니다. 이 상품에서 주로 드는 실비(${service.costs.join(', ')})는 서면을 제출할 때 직접 납부합니다.`}
           </p>
+        )}
+        {step === 3 && (
+          <fieldset className="consents intake-agree">
+            <legend>확인 및 동의</legend>
+            <label className="consent consent-all">
+              <input type="checkbox" checked={agreeAll} onChange={(e) => setAgreeIn(Object.fromEntries(INTAKE_AGREE.map((a) => [a.key, e.target.checked])))} />
+              <span>모두 확인했고 동의합니다</span>
+            </label>
+            {INTAKE_AGREE.map((a) => (
+              <label key={a.key} className="consent consent-long">
+                <input type="checkbox" checked={!!agreeIn[a.key]} onChange={(e) => setAgreeIn((cur) => ({ ...cur, [a.key]: e.target.checked }))} />
+                <span><em className="req">[필수]</em> {a.label}</span>
+              </label>
+            ))}
+          </fieldset>
         )}
         {step === 3 && !isQuote && user?.is_onboarded && (
           <PaymentConsent value={consents} onChange={setConsents} method={method} onMethod={setMethod} />

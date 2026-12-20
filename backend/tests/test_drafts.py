@@ -8,7 +8,7 @@ from app.models.case import Case, CaseStatus
 from app.models.draft import DocumentDraft, DraftExemplar
 from tests.conftest import make_user
 
-INTAKE = {"client_name": "홍길동", "phone": "010-1234-5678", "facts": "2026년 3월에 500만 원을 빌려주었습니다.",
+INTAKE = {"intake_consents": {k: True for k in ("terms", "privacy", "retainer", "genai")}, "client_name": "홍길동", "phone": "010-1234-5678", "facts": "2026년 3월에 500만 원을 빌려주었습니다.",
           "answers": {"받을 돈의 원인": "대여금", "갚기로 한 날": "2026-06-30"}}
 
 

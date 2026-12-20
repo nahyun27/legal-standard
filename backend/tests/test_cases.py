@@ -4,7 +4,7 @@ from app.models.case import Case
 from tests.conftest import login_as, make_user
 
 INTAKE = {
-    "service_slug": "payment-order", "track": "atty", "client_name": "의뢰인", "phone": "010-2222-3333",
+    "intake_consents": {k: True for k in ("terms", "privacy", "retainer", "genai")}, "service_slug": "payment-order", "track": "atty", "client_name": "의뢰인", "phone": "010-2222-3333",
     "opponent_name": "상대회사", "claim_amount": 5_000_000, "facts": "3월에 빌려줌",
 }
 
@@ -182,3 +182,9 @@ def test_conflict_candidates(client, db):
     make_user(client, db, "변호사", lawyer=True)
     kinds = [x["kind"] for x in client.get(f"/api/v1/admin/cases/{second['id']}").json()["conflicts"]]
     assert "같은 상대방의 다른 사건" in kinds
+
+
+def test_case_requires_intake_consents(client, db):
+    make_user(client, db, "고객")
+    assert client.post("/api/v1/cases", json={**INTAKE, "intake_consents": {}}).status_code == 422
+    assert client.post("/api/v1/cases", json={**INTAKE, "intake_consents": {**INTAKE["intake_consents"], "genai": False}}).status_code == 422
