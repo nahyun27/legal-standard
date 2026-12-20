@@ -50,6 +50,10 @@ export default function IntakeQuestion({ q, value, onChange }: { q: Question; va
             </button>
           );
         })}
+        {/* 기타를 고르면 칩 바로 옆에 입력칸이 붙어서 열린다 */}
+        {otherOn && (
+          <input className="other-input" aria-label={`${q.label}: 기타 내용`} value={otherText ?? ''} onChange={(e) => setOther(e.target.value)} placeholder="직접 적어 주세요" maxLength={200} autoFocus={!otherText} />
+        )}
       </div>
     );
   } else if (q.type === 'textarea') {
@@ -74,9 +78,6 @@ export default function IntakeQuestion({ q, value, onChange }: { q: Question; va
       <label id={`${id}-l`} htmlFor={labelFor}>{q.label}{q.required ? '' : ' (선택)'}</label>
       {q.hint && <span className="hint q-hint">{q.hint}</span>}
       {control}
-      {otherOn && (
-        <input className="other-input" aria-label={`${q.label}: 기타 내용`} value={otherText ?? ''} onChange={(e) => setOther(e.target.value)} placeholder="직접 적어 주세요" maxLength={200} autoFocus={!otherText} />
-      )}
       {q.unknown && (
         <button type="button" className={`opt-chip opt-unknown${isUnknown ? ' on' : ''}`} aria-pressed={isUnknown} onClick={() => onChange(isUnknown ? '' : q.unknown!)}>
           {q.unknown}

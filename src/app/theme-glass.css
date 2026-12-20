@@ -291,3 +291,17 @@ aside.price-panel { background: transparent; box-shadow: none; border: 0; backdr
   .page-hero:has(+ .container .intake-layout) { padding-block: 28px 20px; }
   .intake-layout.detail-page { padding-top: 0; }
 }
+
+/* 답한 질문은 한 줄로 접는다(눌러서 수정) */
+.q-line { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #fff; border: 1px solid rgba(20, 33, 61, .08); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; font-size: .9rem; color: var(--ink); transition: border-color .2s, background .2s; }
+.q-line:hover { border-color: rgba(43, 76, 140, .35); background: #fafbfd; }
+.q-line-ok { flex-shrink: 0; color: #2f7a5a; }
+.q-line-t { flex-shrink: 0; max-width: 40%; color: var(--muted); font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-line-a { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-line-edit { flex-shrink: 0; font-size: .78rem; font-weight: 700; color: #2b4c8c; }
+.q-block.is-open { border: 1px solid rgba(43, 76, 140, .25); border-radius: 14px; padding: 18px; margin-bottom: 12px; opacity: 1; }
+.q-ok.btn-primary { min-width: 96px; }
+.q-ok.btn-primary:disabled { opacity: .45; }
+/* 기타 입력칸: 칩 줄 안에서 기타 칩 옆에 붙는다 */
+.opt-chips .other-input { flex: 1 1 200px; min-width: 0; margin: 0; height: auto; border-radius: 999px; padding: 10px 16px; }
+@media (max-width: 560px) { .q-line-t { max-width: 34%; } }
