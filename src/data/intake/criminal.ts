@@ -137,7 +137,7 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
     { page: '8:관련 절차·처벌 의사', key: 'related_proceedings_detail', summary: '관련 절차 내용', label: '어떤 절차였나요?', type: 'textarea', required: true,
       showIf: { key: 'related_proceedings', in: ['있어요'] } },
     { page: '8:관련 절차·처벌 의사', key: 'counter_complaint', summary: '맞고소 가능성', label: '가해자가 본인을 고소했거나 고소할 가능성이 있나요?', type: 'choice',
-      options: ['아니에요', '네'], unknown: '모르겠어요' },
+      options: ['아니에요', '네'], unknown: '잘 모르겠어요' },
     { page: '8:관련 절차·처벌 의사', key: 'priority', summary: '처벌 의사', label: '처벌과 피해 회복 중 무엇이 더 중요한가요?', type: 'choice',
       options: ['엄한 처벌', '피해가 회복되면 선처할 수 있어요', '아직 모르겠어요'], hint: '서면에 그대로 쓰지 않고 진행 방향을 정하는 데 참고합니다.' },
 
@@ -304,7 +304,7 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
       hint: '배상명령은 형사재판 중에만 신청할 수 있어요. 재판 전이면 기소될 때까지 기다리고, 선고 뒤라면 민사 절차를 안내해 드립니다.' },
     { page: '1:먼저 확인할 것', key: 'next_hearing_on', summary: '다음 재판일', label: '다음 재판 날짜', type: 'date', required: true, unknown: '몰라요',
       hint: '재판 변론이 끝나기 전까지 신청해야 해서, 날짜가 가까우면 먼저 처리해 드립니다.' },
-    { page: '1:먼저 확인할 것', key: 'argument_closed', summary: '변론 종결', label: '변론이 끝나고 선고만 남았나요?', type: 'choice', required: true, options: ['아니에요', '네, 선고만 남았어요'], unknown: '모르겠어요' },
+    { page: '1:먼저 확인할 것', key: 'argument_closed', summary: '변론 종결', label: '변론이 끝나고 선고만 남았나요?', type: 'choice', required: true, options: ['아니에요', '네, 선고만 남았어요'], unknown: '잘 모르겠어요' },
     { page: '1:먼저 확인할 것', key: 'crime_type', summary: '범죄 유형', label: '어떤 범죄의 피해자인가요?', type: 'choice', required: true,
       options: ['사기·공갈', '횡령·배임', '절도·강도', '상해·폭행치상', '과실치상', '재물손괴', '성범죄', '그 밖의 범죄'],
       hint: '법에 정해진 범죄만 신청할 수 있어요. 그 밖의 범죄는 가해자와 합의한 금액이 있을 때 가능합니다.' },

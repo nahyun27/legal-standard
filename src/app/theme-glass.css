@@ -305,3 +305,10 @@ aside.price-panel { background: transparent; box-shadow: none; border: 0; backdr
 /* 기타 입력칸: 칩 줄 안에서 기타 칩 옆에 붙는다 */
 .opt-chips .other-input { flex: 1 1 200px; min-width: 0; margin: 0; height: auto; border-radius: 999px; padding: 10px 16px; }
 @media (max-width: 560px) { .q-line-t { max-width: 34%; } }
+
+/* 3단계: 날짜 빠른 선택·'모르겠어요' 칩 정렬 */
+.date-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.date-row input[type=date] { flex: 1 1 180px; max-width: 240px; }
+.date-row .date-quick { min-height: 40px; padding: 8px 14px; }
+.unknown-row { margin-top: 8px; }
+.unknown-row .opt-unknown { min-height: 36px; }

@@ -250,6 +250,12 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     if (step !== 1 || qi === 0) return;
     const el = document.querySelector<HTMLElement>(`[data-qi="${qi}"]`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // 다음 질문이 열리면 첫 입력칸에 바로 커서를 둔다(고르는 질문·날짜는 제외)
+    const t = setTimeout(() => {
+      const f = el?.querySelector<HTMLElement>('input:not([type=date]):not([disabled]), textarea:not([disabled])');
+      if (f && !(f as HTMLInputElement).value) f.focus({ preventScroll: true });
+    }, 350);
+    return () => clearTimeout(t);
   }, [qi, step]);
   const curKey = step === 1 ? (qsOf(items[qi])[0]?.key ?? items[qi]) : '';
   const curAnswer = d.answers[curKey] ?? '';

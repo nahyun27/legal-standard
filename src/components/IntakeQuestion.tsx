@@ -70,7 +70,25 @@ export default function IntakeQuestion({ q, value, onChange }: { q: Question; va
     );
   } else {
     control = <input id={id} type={q.type} value={isUnknown ? '' : value} disabled={isUnknown} placeholder={q.placeholder} maxLength={500} onChange={(e) => onChange(e.target.value)} />;
+    if (q.type === 'date' && !isUnknown) {
+      // 자주 쓰는 날짜는 한 번에 고른다(정확한 날만, "1주 전" 같은 어림값은 두지 않음)
+      const ago = (n: number) => { const t = new Date(); t.setDate(t.getDate() - n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+      control = (
+        <div className="date-row">
+          {control}
+          {([['오늘', 0], ['어제', 1], ['그저께', 2]] as const).map(([l, n]) => (
+            <button key={l} type="button" className={`opt-chip date-quick${value === ago(n) ? ' on' : ''}`} onClick={() => onChange(ago(n))}>{l}</button>
+          ))}
+        </div>
+      );
+    }
   }
+  const unknownChip = q.unknown && (
+    <button type="button" className={`opt-chip opt-unknown${isUnknown ? ' on' : ''}`} aria-pressed={isUnknown} onClick={() => onChange(isUnknown ? '' : q.unknown!)}>
+      {q.unknown}
+    </button>
+  );
+  const chipType = ['choice', 'select', 'multi'].includes(q.type);
 
   const labelFor = ['choice', 'select', 'multi'].includes(q.type) ? undefined : id;
   return (
@@ -78,11 +96,7 @@ export default function IntakeQuestion({ q, value, onChange }: { q: Question; va
       <label id={`${id}-l`} htmlFor={labelFor}>{q.label}{q.required ? '' : ' (선택)'}</label>
       {q.hint && <span className="hint q-hint">{q.hint}</span>}
       {control}
-      {q.unknown && (
-        <button type="button" className={`opt-chip opt-unknown${isUnknown ? ' on' : ''}`} aria-pressed={isUnknown} onClick={() => onChange(isUnknown ? '' : q.unknown!)}>
-          {q.unknown}
-        </button>
-      )}
+      {unknownChip && <div className={`unknown-row${chipType ? ' with-chips' : ''}`}>{unknownChip}</div>}
     </div>
   );
 }
