@@ -29,7 +29,8 @@ class IntakeIn(BaseModel):
     @field_validator("answers")
     @classmethod
     def _answers_limit(cls, v: dict[str, str]) -> dict[str, str]:
-        if len(v) > 50 or any(len(k) > 50 or len(x) > 5_000 for k, x in v.items()):
+        # 키는 질문 라벨 전체다(관리자 검수 화면에 그대로 보임). 확인 문항 라벨은 100자를 넘기도 해서 넉넉히 둔다.
+        if len(v) > 150 or any(len(k) > 200 or len(x) > 5_000 for k, x in v.items()):
             raise ValueError("문진 답변이 너무 깁니다.")
         return v
 

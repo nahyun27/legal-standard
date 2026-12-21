@@ -203,3 +203,32 @@ def test_redo_pending_applies_new_rules_only_to_pending(client, db):
     db.refresh(p); db.refresh(a)
     assert "이영희" not in p.content and p.service_slug == "payment-order"
     assert a.content == old  # 승인된 건은 그대로
+
+
+def test_ai_batch_runs_pending_in_background(client, db, monkeypatch):
+    from app.api import exemplars as ex_api
+    make_user(client, db, "변호사", lawyer=True)
+    assert client.post("/api/v1/admin/exemplars/ai-pending").status_code == 503  # AI 꺼짐
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "fake")
+    monkeypatch.setattr(deidentify, "ai_pass", lambda chunk, known: (chunk.replace("최지훈", "[병]"), []))
+    p = DraftExemplar(service_slug="payment-order", title="p", content="지급명령 " + "최지훈은 현장에 있었습니다. " * 10, deid_report={}, active=True)
+    q = DraftExemplar(service_slug="payment-order", title="q", content="이미 확인함 " * 10, deid_report={"ai_used": True}, active=True)
+    a = DraftExemplar(service_slug="payment-order", title="a", content="승인됨 최지훈 " * 10, deid_report={}, active=True, deidentified_checked_by=1)
+    db.add_all([p, q, a]); db.commit()
+    r = client.post("/api/v1/admin/exemplars/ai-pending")  # TestClient 는 응답 뒤 백그라운드 작업까지 끝낸다
+    assert r.status_code == 200
+    db.expire_all()
+    assert "최지훈" not in p.content and p.deid_report["ai_used"] is True and "ai_state" not in p.deid_report
+    assert q.content == "이미 확인함 " * 10 and "최지훈" in a.content
+    st = client.get("/api/v1/admin/exemplars/ai-pending").json()
+    assert st["pending"] == 2 and st["done"] == 2 and st["waiting"] == 0 and st["failed"] == 0
+
+    # 연달아 실패하면 멈추고 실패로 표시한다
+    def boom(chunk, known):
+        raise ex_api.llm.LLMError("Bedrock 호출 실패(AccessDeniedException)")
+    monkeypatch.setattr(deidentify, "ai_pass", boom)
+    db.add_all([DraftExemplar(service_slug="payment-order", title=f"f{i}", content="본문 " * 30, deid_report={}, active=True) for i in range(5)])
+    db.commit()
+    client.post("/api/v1/admin/exemplars/ai-pending")
+    st = client.get("/api/v1/admin/exemplars/ai-pending").json()
+    assert st["waiting"] == 0 and st["failed"] == 5

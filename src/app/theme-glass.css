@@ -567,3 +567,9 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .privacy-card p { color: var(--gray-600); font-size: var(--fs-md); line-height: 1.65; }
 .review-rail { scroll-padding-inline: max(22px, calc((100vw - var(--container)) / 2 + 22px)); }
 .dx-none { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: var(--fs-sm); color: var(--primary-600); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* 예시 서면 — AI 한 번에 확인 진행 막대 */
+.ex-batch { margin-top: 4px; }
+.ex-progress { height: 8px; border-radius: 999px; background: var(--gray-100); overflow: hidden; margin-top: 8px; max-width: 520px; }
+.ex-progress > span { display: block; height: 100%; background: var(--primary-500); border-radius: inherit; transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { .ex-progress > span { transition: none; } }

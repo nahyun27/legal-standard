@@ -188,3 +188,16 @@ def test_case_requires_intake_consents(client, db):
     make_user(client, db, "고객")
     assert client.post("/api/v1/cases", json={**INTAKE, "intake_consents": {}}).status_code == 422
     assert client.post("/api/v1/cases", json={**INTAKE, "intake_consents": {**INTAKE["intake_consents"], "genai": False}}).status_code == 422
+
+
+def test_long_intake_labels_are_accepted(client, db):
+    # 답변 키는 질문 라벨 전체다. 고소장 확인 문항(78자)이 50자 한도에 걸려 접수가 막혔던 일이 있다.
+    import pathlib
+    import re
+    root = pathlib.Path(__file__).resolve().parents[2] / "src" / "data" / "intake"
+    labels = [m.group(1) for f in root.glob("*.ts") for m in re.finditer(r"label:\s*'((?:[^'\\]|\\.)*)'", f.read_text(encoding="utf-8"))]
+    assert labels and max(map(len, labels)) <= 200
+    make_user(client, db, "고객")
+    longest = sorted(labels, key=len, reverse=True)[:40]
+    r = client.post("/api/v1/cases", json={**INTAKE, "answers": {k: "확인했어요" for k in longest}})
+    assert r.status_code == 200, r.text

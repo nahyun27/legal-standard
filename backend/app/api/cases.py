@@ -182,7 +182,9 @@ def create_case(payload: IntakeIn, request: Request, user: User = Depends(get_on
 
     q = quote(product, payload.claim_amount, track, units)
     # 같은 상품의 결제 대기 사건이 있으면 새로 만들지 않고 덮어쓴다(뒤로가기·재시도로 사건이 쌓이지 않게)
-    c = db.scalar(select(Case).where(Case.user_id == user.id, Case.service_slug == product.slug, Case.status == CaseStatus.PENDING_PAYMENT))
+    # 심화 사건은 덮어쓰지 않는다 — 결제 대기는 변호사가 견적을 보낸 사건이라 덮으면 견적이 사라진다
+    c = None if product.is_quote else db.scalar(
+        select(Case).where(Case.user_id == user.id, Case.service_slug == product.slug, Case.status == CaseStatus.PENDING_PAYMENT))
     if c is None:
         c = Case(user_id=user.id, service_slug=product.slug)
         db.add(c)

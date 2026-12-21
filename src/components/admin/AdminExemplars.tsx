@@ -15,7 +15,8 @@ import { AdminHead } from '@/components/admin/ui';
 import { ALL_SERVICES as SERVICES } from '@/data/services';
 import { api, fmtDate } from '@/lib/api';
 
-interface Report { counts: Record<string, number>; names: number; companies: number; suspects: string[]; blocking: string[]; ai_used: boolean; guessed?: boolean }
+interface Report { counts: Record<string, number>; names: number; companies: number; suspects: string[]; blocking: string[]; ai_used: boolean; guessed?: boolean; ai_state?: string; ai_error?: string; ai_warnings?: string[] }
+interface AiBatch { ai_enabled: boolean; pending: number; done: number; waiting: number; failed: number }
 interface Item {
   id: number; service_slug: string; title: string; note: string | null; active: boolean; chars: number; pending: boolean;
   checked_by_name: string | null; created_by_name: string | null; checked_at: string | null; created_at: string; report: Report | null;
@@ -47,12 +48,27 @@ export default function AdminExemplars() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [tab, setTab] = useState<'pending' | 'done'>('pending');
   const [redoing, setRedoing] = useState(false);
+  const [batch, setBatch] = useState<AiBatch | null>(null);
+  const loadBatch = useCallback(() => api<AiBatch>('/admin/exemplars/ai-pending').then(setBatch).catch(() => setBatch(null)), []);
+  useEffect(() => { loadBatch(); }, [loadBatch]);
+  // 돌고 있는 동안 10초마다 진행을 다시 본다
+  useEffect(() => {
+    if (!batch?.waiting) return;
+    const t = setTimeout(() => { loadBatch(); load(); }, 10000);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batch]);
+  async function startBatch() {
+    setError(null);
+    try { setBatch(await api<AiBatch>('/admin/exemplars/ai-pending', { method: 'POST' })); setMsg('AI 확인을 시작했습니다. 창을 닫아도 서버에서 계속 진행됩니다.'); }
+    catch (e) { setError((e as Error).message); }
+  }
   async function redo() {
     setRedoing(true); setError(null);
     try {
       const r = await api<{ pending: number; changed: number }>('/admin/exemplars/redo-pending', { method: 'POST' });
       setMsg(r.changed ? `대기 ${r.pending}건 중 ${r.changed}건에서 놓쳤던 개인정보를 더 지웠습니다. 열어서 확인해 주세요.` : '더 지울 것을 찾지 못했습니다. 열어서 직접 확인해 주세요.');
-      load();
+      load(); loadBatch();
     } catch (e) { setError((e as Error).message); } finally { setRedoing(false); }
   }
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +123,7 @@ export default function AdminExemplars() {
       {error && <p className="form-error" role="alert">{error}</p>}
       {msg && <p className="banner banner-good" style={{ marginTop: 0, marginBottom: 14 }}>{msg}</p>}
 
-      {canEdit ? <UploadCard onDone={(m) => { setMsg(m); setTab('pending'); load(); }} onError={setError} /> : (
+      {canEdit ? <UploadCard onDone={(m) => { setMsg(m); setTab('pending'); load(); loadBatch(); }} onError={setError} /> : (
         <p className="sub" style={{ marginBottom: 14 }}>예시 서면은 변호사 또는 관리자만 올릴 수 있습니다.</p>
       )}
 
@@ -133,6 +149,28 @@ export default function AdminExemplars() {
             </button>
             <span className="sub">지우는 규칙이 나아졌을 때 이미 올린 서면에도 적용합니다. 승인한 서면은 건드리지 않습니다.</span>
           </div>
+        )}
+        {tab === 'pending' && canEdit && pending.length > 0 && batch && (
+          batch.ai_enabled ? (
+            <div className="ex-batch">
+              <div className="action-row" style={{ marginTop: 4 }}>
+                <button className="btn btn-primary" disabled={batch.waiting > 0 || batch.done >= batch.pending} onClick={startBatch}>
+                  <Sparkles size={15} /> {batch.waiting > 0 ? `AI 확인 중… ${batch.done} / ${batch.pending}`
+                    : batch.done >= batch.pending ? `대기 ${batch.pending}건 모두 AI 확인함`
+                    : batch.done > 0 ? `남은 ${batch.pending - batch.done}건 AI로 이어서 확인` : `대기 ${batch.pending}건 AI로 한 번에 확인`}
+                </button>
+                <span className="sub">이름·가게 이름처럼 규칙으로 못 찾은 것을 AI가 한 번 더 지웁니다. 서면 하나에 수십 초쯤 걸리고, 창을 닫아도 계속됩니다.</span>
+              </div>
+              {(batch.waiting > 0 || batch.done > 0) && (
+                <div className="ex-progress" role="progressbar" aria-valuemin={0} aria-valuemax={batch.pending} aria-valuenow={batch.done}>
+                  <span style={{ width: `${Math.round((batch.done / Math.max(1, batch.pending)) * 100)}%` }} />
+                </div>
+              )}
+              {batch.failed > 0 && batch.waiting === 0 && (
+                <p className="form-error">{batch.failed}건은 AI 확인에 실패했습니다. 잠시 뒤 다시 눌러 주세요. 계속 실패하면 개발 담당에게 알려 주세요.</p>
+              )}
+            </div>
+          ) : <p className="sub" style={{ marginTop: 4 }}>AI가 켜지면 여기서 대기 건 전체를 AI로 한 번에 확인할 수 있습니다.</p>
         )}
         {!items ? <div className="spinner" /> : shown.length === 0 ? <p className="sub" style={{ marginTop: 12 }}>없습니다.</p> : (
           <table className="table admin-table" style={{ marginTop: 12 }}>
@@ -160,7 +198,7 @@ export default function AdminExemplars() {
                     <td>{i.chars.toLocaleString('ko-KR')}자</td>
                     <td>
                       {tab === 'pending' ? (i.created_by_name ?? '—') : (i.checked_by_name ?? '—')}
-                      <div className="sub">{fmtDate((tab === 'pending' ? i.created_at : i.checked_at) ?? i.created_at, true)}{i.report?.ai_used ? ' · AI 확인' : ''}</div>
+                      <div className="sub">{fmtDate((tab === 'pending' ? i.created_at : i.checked_at) ?? i.created_at, true)}{i.report?.ai_used ? ' · AI 확인' : i.report?.ai_state ? ' · AI 확인 중' : i.report?.ai_error ? ' · AI 실패' : ''}</div>
                     </td>
                     {tab === 'done' && (
                       <td>
@@ -311,7 +349,7 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
   const [note, setNote] = useState(item.note ?? '');
   const [aiUsed, setAiUsed] = useState(!!item.report?.ai_used);
   const [aiProgress, setAiProgress] = useState<string | null>(null);
-  const [aiWarn, setAiWarn] = useState<string[]>([]);
+  const [aiWarn, setAiWarn] = useState<string[]>(item.report?.ai_warnings ?? []);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const left = useMemo(() => leftoversIn(text), [text]);

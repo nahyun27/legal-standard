@@ -14,10 +14,12 @@
 
 import logging
 import re
+from datetime import timedelta
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import Session
 
 from app.api.admin import get_staff_user
@@ -212,6 +214,7 @@ def redo_pending(request: Request, staff: User = Depends(get_editor), db: Sessio
         old = e.deid_report or {}
         d["ai_used"] = bool(old.get("ai_used"))
         d["guessed"] = bool(old.get("guessed"))
+        d.update({k: old[k] for k in ("ai_state", "ai_started", "ai_error", "ai_warnings") if k in old})
         if e.service_slug == "unclassified" and (slug := deidentify.guess_slug(out)):
             e.service_slug, d["guessed"] = slug, True
         e.content, e.deid_report = out, d
@@ -220,6 +223,120 @@ def redo_pending(request: Request, staff: User = Depends(get_editor), db: Sessio
            detail={"pending": len(rows), "changed": changed}, request=request)
     db.commit()
     return {"pending": len(rows), "changed": changed}
+
+
+# ---------- 검토 대기 전체를 AI 로 한 번 더(백그라운드) ----------
+# 상태는 각 서면의 deid_report 에 남긴다(워커가 2개라 메모리에 두지 않는다):
+#   ai_state = queued(차례 기다림) | running(처리 중) , 끝나면 ai_used=True 와 함께 지운다. 실패하면 ai_error.
+# 서버가 중간에 재시작되면 queued 가 남는데, 버튼을 다시 누르면 이어서 돈다. running 이 오래되면(15분) 다시 맡는다.
+AI_STALE = timedelta(minutes=15)
+_PH = re.compile(r"\[[^\]\n]{1,12}\]")
+
+
+def _rep(e: DraftExemplar, **kw) -> None:
+    e.deid_report = {k: v for k, v in {**(e.deid_report or {}), **kw}.items() if v is not None}  # 새 dict 로 바꿔야 저장된다
+
+
+def _ai_whole(text: str) -> tuple[str, list[str]]:
+    out: list[str] = []
+    warns: list[str] = []
+    chunks = deidentify.split_chunks(text)
+    for i, ch in enumerate(chunks):
+        known = sorted(set(_PH.findall("\n".join(out) + "\n" + text)))
+        o, w = deidentify.ai_pass(ch, known)
+        out.append(o)
+        warns += [f"{i + 1}번째 조각: {x}" for x in w]
+    return "\n".join(out), warns
+
+
+def _claim(db: Session, ex_id: int) -> str | None:
+    """한 건을 맡는다. 다른 워커가 이미 맡았으면 None."""
+    q = select(DraftExemplar).where(DraftExemplar.id == ex_id, DraftExemplar.deidentified_checked_by.is_(None))
+    e = db.scalars(q.with_for_update(skip_locked=True)).first()
+    r = (e.deid_report or {}) if e else {}
+    if not e or r.get("ai_state") not in ("queued", "running"):
+        db.rollback()
+        return None
+    if r.get("ai_state") == "running" and r.get("ai_started", "") > (now() - AI_STALE).isoformat():
+        db.rollback()
+        return None
+    _rep(e, ai_state="running", ai_started=now().isoformat())
+    content = e.content
+    db.commit()
+    return content
+
+
+def run_ai_pending(bind: Engine | Connection) -> None:
+    with Session(bind=bind) as db:
+        ids = db.scalars(select(DraftExemplar.id).where(DraftExemplar.deidentified_checked_by.is_(None)).order_by(DraftExemplar.id)).all()
+        fails = 0
+        for ex_id in ids:
+            content = _claim(db, ex_id)
+            if content is None:
+                continue
+            err = None
+            try:
+                out, warns = _ai_whole(content)
+            except llm.DraftingDisabled:
+                err, out, warns = "AI 가 꺼져 있습니다.", None, []
+            except llm.LLMError as x:
+                err, out, warns = str(x)[:200], None, []
+            except Exception as x:  # noqa: BLE001 — 한 건이 실패해도 멈춰 있지 않게
+                log.exception("exemplar ai batch failed (id=%s)", ex_id)
+                err, out, warns = f"AI 처리 중 오류({type(x).__name__})", None, []
+            e = db.get(DraftExemplar, ex_id)
+            if e is None:
+                continue
+            if out is not None and e.content == content and e.deidentified_checked_by is None:
+                rep = deidentify.check(out).as_dict()
+                old = e.deid_report or {}
+                e.content = out
+                e.deid_report = {**rep, "guessed": bool(old.get("guessed")), "ai_used": True, "ai_warnings": warns[:20]}
+                fails = 0
+            elif out is not None:
+                _rep(e, ai_state=None, ai_started=None)  # 그사이 사람이 고쳤으면 덮어쓰지 않는다
+            else:
+                _rep(e, ai_state=None, ai_started=None, ai_error=err)
+                fails += 1
+            db.commit()
+            if fails >= 3:  # 연달아 실패하면(권한·한도 문제 등) 나머지는 기다림 표시를 지우고 멈춘다
+                for rest in db.scalars(select(DraftExemplar).where(DraftExemplar.deidentified_checked_by.is_(None))).all():
+                    if (rest.deid_report or {}).get("ai_state") == "queued":
+                        _rep(rest, ai_state=None, ai_error="앞선 서면들이 연달아 실패해 멈췄습니다. 잠시 뒤 다시 눌러 주세요.")
+                db.commit()
+                return
+
+
+def _ai_status(db: Session) -> dict:
+    rows = db.scalars(select(DraftExemplar).where(DraftExemplar.deidentified_checked_by.is_(None))).all()
+    reps = [r.deid_report or {} for r in rows]
+    return {"ai_enabled": settings.drafting_enabled, "pending": len(rows),
+            "done": sum(1 for r in reps if r.get("ai_used")),
+            "waiting": sum(1 for r in reps if r.get("ai_state") in ("queued", "running")),
+            "failed": sum(1 for r in reps if r.get("ai_error") and not r.get("ai_used"))}
+
+
+@router.get("/ai-pending")
+def ai_pending_status(_: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+    return _ai_status(db)
+
+
+@router.post("/ai-pending")
+def ai_pending_start(request: Request, background: BackgroundTasks, staff: User = Depends(get_editor), db: Session = Depends(get_db)) -> dict:
+    """AI 를 아직 거치지 않은 검토 대기 건을 모두 차례에 올리고 백그라운드로 돌린다. 다시 누르면 남은 것만 이어서 돈다."""
+    if not settings.drafting_enabled:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI 가 아직 켜져 있지 않습니다.")
+    queued = 0
+    for e in db.scalars(select(DraftExemplar).where(DraftExemplar.deidentified_checked_by.is_(None))).all():
+        r = e.deid_report or {}
+        if r.get("ai_used") or r.get("ai_state") == "running":
+            continue
+        _rep(e, ai_state="queued", ai_error=None)
+        queued += 1
+    record(db, "exemplar.ai_batch", actor_id=staff.id, target_type="exemplar", target_id=None, detail={"queued": queued}, request=request)
+    db.commit()
+    background.add_task(run_ai_pending, db.get_bind())
+    return _ai_status(db)
 
 
 @router.post("/ai-pass")

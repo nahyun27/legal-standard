@@ -277,6 +277,10 @@ def test_quote_flow_for_advanced_case(client, db):
     login_as(client, "고객")
     body = client.get(f"/api/v1/cases/{c['id']}").json()
     assert body["status"] == "pending_payment" and body["total"] == 1_650_000 and body["quote_note"]
+    # 견적을 받은 뒤 다른 일로 심화 상담을 또 내도 앞 사건(견적)은 그대로다
+    d = new_case(client, service_slug="advanced", claim_amount=None, facts="다른 일")
+    assert d["id"] != c["id"]
+    assert client.get(f"/api/v1/cases/{c['id']}").json()["total"] == 1_650_000
     assert pay(client, c["id"]).json()["status"] == "reviewing"
 
 
