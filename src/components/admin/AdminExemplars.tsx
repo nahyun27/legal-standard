@@ -354,6 +354,32 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
   const [busy, setBusy] = useState(false);
   const left = useMemo(() => leftoversIn(text), [text]);
   const rep = item.report;
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const [masked, setMasked] = useState<string | null>(null);
+  // 경고 목록 중 아직 본문에 남아 있는 것만
+  const suspects = (rep?.suspects ?? []).filter((w) => text.includes(w));
+  /** 본문 전체에서 같은 글자(띄어 쓴 꼴 포함)를 아직 안 쓴 자리표시로 바꾼다 */
+  function maskAll(word: string) {
+    const w = word.trim();
+    if (w.length < 2) { setMasked('두 글자 이상 골라 주세요.'); return; }
+    const used = new Set(text.match(/\[[^\]\n]{1,12}\]/g) ?? []);
+    let n = 1; while (used.has(`[인물${n}]`)) n++;
+    const ph = `[인물${n}]`;
+    const esc = (c: string) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(Array.from(w.replace(/\s+/g, '')).map(esc).join('[ \\t]?'), /[A-Za-z]/.test(w) ? 'gi' : 'g');
+    const count = (text.match(re) ?? []).length;
+    if (!count) { setMasked(`「${w}」을(를) 본문에서 찾지 못했습니다.`); return; }
+    setText(text.replace(re, ph)); setConfirmed(false);
+    setMasked(`「${w}」 ${count}곳을 ${ph}(으)로 바꿨습니다. 저장해야 반영됩니다.`);
+  }
+  function maskSelection() {
+    const el = editor.current;
+    if (!el) return;
+    const sel = text.slice(el.selectionStart, el.selectionEnd);
+    if (!sel.trim()) { setMasked('본문에서 가릴 글자를 먼저 끌어서 골라 주세요.'); return; }
+    if (sel.length > 40 || sel.includes('\n')) { setMasked('이름처럼 짧은 글자만 골라 주세요(한 줄, 40자 이내).'); return; }
+    maskAll(sel);
+  }
 
   async function aiPass() {
     if (!st) return;
@@ -414,18 +440,30 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
           {aiUsed && <span className="ex-chip ex-ai"><Sparkles size={12} /> AI 2차 확인함</span>}
         </div>
       )}
-      {rep && rep.suspects?.length > 0 && (
+      {suspects.length > 0 && (
         <div className="banner banner-warn" style={{ display: 'block' }}>
-          <b><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> 이름일 수 있는 낱말</b> — 본문에서 찾아 확인해 주세요: {rep.suspects.join(', ')}
+          <b><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> 이름일 수 있는 낱말</b> — 이름이 맞으면 눌러 주세요. 본문 전체에서 [인물]로 바뀝니다.
+          <div className="ex-sus">
+            {suspects.map((w) => (
+              <button key={w} type="button" className="chip" disabled={!canEdit} onClick={() => maskAll(w)}>{w} <span aria-hidden>→ 가리기</span></button>
+            ))}
+          </div>
         </div>
       )}
+      {masked && <p className="sub" role="status">{masked}</p>}
       {left.length > 0 && <p className="form-error">아직 남은 정보: {left.join(', ')} — 지우지 않으면 승인되지 않습니다.</p>}
       {aiWarn.map((w) => <p key={w} className="sub">· {w}</p>)}
 
       <div className="field">
         <label htmlFor="ex-text">본문 <span className="sub">— 직접 고칠 수 있습니다. 사람은 [갑]·[을], 회사는 [회사1] 처럼 바꿔 주세요.</span></label>
-        <textarea id="ex-text" className="draft-editor" style={{ minHeight: 420 }} value={text} readOnly={!canEdit}
+        <textarea id="ex-text" ref={editor} className="draft-editor" style={{ minHeight: 420 }} value={text} readOnly={!canEdit}
           onChange={(e) => { setText(e.target.value); setConfirmed(false); }} />
+        {canEdit && (
+          <div className="action-row" style={{ marginTop: 6 }}>
+            <button type="button" className="btn btn-ghost" style={{ padding: '6px 12px' }} onClick={maskSelection}>고른 글자 모두 가리기</button>
+            <span className="sub">본문에서 이름을 끌어서 고른 뒤 누르면, 같은 글자가 모두 [인물]로 바뀝니다.</span>
+          </div>
+        )}
       </div>
 
       {canEdit && (

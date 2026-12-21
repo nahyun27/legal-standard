@@ -573,3 +573,7 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .ex-progress { height: 8px; border-radius: 999px; background: var(--gray-100); overflow: hidden; margin-top: 8px; max-width: 520px; }
 .ex-progress > span { display: block; height: 100%; background: var(--primary-500); border-radius: inherit; transition: width .4s ease; }
 @media (prefers-reduced-motion: reduce) { .ex-progress > span { transition: none; } }
+.ex-sus { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ex-sus .chip { min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--gray-200); background: #fff; color: var(--gray-800); font-size: var(--fs-sm); cursor: pointer; }
+.ex-sus .chip span { color: var(--primary-600); font-weight: 600; margin-left: 2px; }
+.ex-sus .chip:hover:not(:disabled) { border-color: var(--primary-500); background: var(--primary-50); }

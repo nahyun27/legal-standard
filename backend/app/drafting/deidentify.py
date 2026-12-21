@@ -113,6 +113,9 @@ ADDRESS = re.compile(
 # 시·도 없이 도로명 + 번호(테헤란로 123, 정자일로 45번길 6)
 ROAD_ADDR = re.compile(rf"(?<![가-힣]){_ROAD}\s*\d+(?:-\d+)?(?:번길\s*\d+(?:-\d+)?)?{_NUM_TAIL}{_BUILDING}")
 UNIT = re.compile(r"(?<![\d가-힣])제?\s?\d{1,4}동\s?제?\s?\d{1,5}호")
+_PLACE = r"(?:동|리|가|아파트|빌라|맨션|오피스텔|타워|빌딩|하이츠|캐슬|자이|푸르지오|래미안|마을|단지)"
+ADDR_TAIL = re.compile(rf"\[주소\](?:[ \t]*,?\s*(?:제?[ \t]*\d{{1,4}}[ \t]*동|제?[ \t]*\d{{1,5}}[ \t]*호|\d{{1,3}}[ \t]*층)(?![가-힣]))+"
+                       rf"(?:[ \t]*[(（][^()（）\n]{{0,40}}{_PLACE}[^()（）\n]{{0,20}}[)）])?")
 
 COMPANY_PRE = re.compile(r"(?:주식회사|유한회사|합자회사|합명회사|법무법인|법률사무소|\(주\)|㈜|\(유\))\s?[가-힣A-Za-z0-9&]{2,20}?(?=$|[\s,.)]|의|은|는|이|가|을|를|에|과|와|로|으로|측)")
 COMPANY_POST = re.compile(r"(?<![가-힣A-Za-z0-9&])[가-힣A-Za-z0-9&]{2,20}(?<![는은이가를을의에도와과])\s?(?:주식회사|\(주\)|㈜)")
@@ -140,10 +143,12 @@ def _roles_re(roles: str) -> str:
 _SPACED_NAME = r"[가-힣](?:[ \t][가-힣]){1,3}(?![ \t]?[가-힣])"
 _SPACED_NAME3 = r"[가-힣][ \t][가-힣][ \t][가-힣](?![ \t]?[가-힣])"
 _AFTER_STRICT = r"(?=$|[\s,.)\]（(:;·」』\"']|씨|님|(?:은|는|이|가|을|를|과|와|도|의|에게|이가|이는|이를)\s|으?로부터)"
-ROLE_NAME = re.compile(rf"(?<![가-힣])(?:{_roles_re(ROLES)})[ \t]*(?:\d\s*)?[:：]?\s*[(（]?\s*({NAME}{_AFTER}|{_SPACED_NAME})")
+ROLE_NAME = re.compile(rf"(?<![가-힣])(?:{_roles_re(ROLES)})[ \t]*(?:\d{{1,2}}[ \t]*[.)]?[ \t]*)?[:：]?\s*[(（]?\s*({NAME}{_AFTER}|{_SPACED_NAME})")
 ROLE_NAME_LOOSE = re.compile(rf"(?<![가-힣])(?:{_roles_re(LOOSE_ROLES)})[ \t]*[:：]?[ \t]*[(（]?[ \t]*([가-힣]{{3}}{_AFTER_STRICT}|{_SPACED_NAME3})")
 # "홍길동(800101-…)", "홍길동 씨"
 NAME_PAREN = re.compile(rf"(?<![가-힣])({NAME})\s*\((?:\[주민등록번호\]|\d{{6}}|[가-힣]*생)")
+# 사람 나열 "1. [을](…)2. 박영희" — 앞 사람 뒤 괄호·자리표시에 바로 이어지는 번호 다음 이름
+LIST_NAME = re.compile(rf"[)\]）,][ \t]*\d{{1,2}}[ \t]*[.)][ \t]*([가-힣]{{3}}(?=$|[\s,(（]|씨|님)|{_SPACED_NAME3})")
 NAME_SSI = re.compile(rf"(?<![가-힣])({NAME})\s?씨(?![가-힣])")
 
 # 이름처럼 잡혀도 이름이 아닌 흔한 낱말
@@ -171,7 +176,8 @@ ROLE_LATIN = re.compile(rf"(?<![가-힣])(?:{_roles_re(ROLES + '|' + LOOSE_ROLES
 HONORIFIC_LATIN = re.compile(rf"(?<![A-Za-z])(?:Mr|Ms|Mrs|Miss|Dr)\.?[ \t]+({LATIN_NAME})")
 LATIN_SSI = re.compile(rf"(?<![A-Za-z])({LATIN_NAME})[ \t]?(?:씨|님)")
 # 한글 이름 바로 뒤 괄호 속 로마자: 같은 사람으로 본다
-PAREN_LATIN = re.compile(rf"(?<![가-힣])({NAME})[ \t]*[(（][ \t]*({LATIN_NAME})[ \t]*[)）]")
+PAREN_LATIN = re.compile(rf"(?<![가-힣])({NAME})[ \t]*[(（][ \t]*({LATIN_NAME})[ \t]*[,)）]")
+PH_PAREN_LATIN = re.compile(rf"(\[(?:갑|을|병|정|무|기|경|신|임|계|인물\d+)\])[ \t]*[(（][ \t]*({LATIN_NAME})[ \t]*[,)）]")
 # 이름이 아닌 흔한 영문(기관·약어·서식 낱말)
 NOT_LATIN = {"PDF", "HWP", "DOCX", "Inc", "Co", "Ltd", "Corp", "LLC", "Korea", "Seoul", "Bank", "Email", "Tel", "Fax", "No", "Date",
              "Page", "Re", "To", "From", "Dear", "Attn", "Plaintiff", "Defendant", "Court", "Case", "Total", "Amount", "Note"}
@@ -235,6 +241,7 @@ def regex_pass(text: str) -> tuple[str, Report]:
     rep.add("address", n)
     text, n = ROAD_ADDR.subn("[주소]", text)
     rep.add("address", n)
+    text = ADDR_TAIL.sub("[주소]", text)
     text, n = UNIT.subn("[동호수]", text)
     rep.add("address", n)
     text, n = PLATE.subn("[차량번호]", text)
@@ -257,14 +264,17 @@ def regex_pass(text: str) -> tuple[str, Report]:
 
     # 이름: 역할 표시가 붙은 이름을 먼저 모으고, 문서 전체에서 같은 이름을 모두 바꾼다
     found: list[str] = []
-    for pat in (ROLE_NAME, ROLE_NAME_LOOSE, NAME_PAREN, NAME_SSI):
+    spans: list[tuple[int, int, str]] = []  # "신 청 인한 소 라"처럼 앞 글자에 붙은 이름은 찾은 자리를 직접 바꾼다
+    for pat in (ROLE_NAME, ROLE_NAME_LOOSE, LIST_NAME, NAME_PAREN, NAME_SSI):
         pos = 0
         while (m := pat.search(text, pos)):
             tok = re.sub(r"[ \t]", "", m.group(1))
             # 느슨한 역할어 뒤 "소유의", "사이가"처럼 조사로 끝나는 낱말은 이름이 아니다
-            loose_bad = pat is ROLE_NAME_LOOSE and (tok[-1] in "의을를에도로와과가" or tok[:2] in NOT_NAME)
-            if _is_name(tok) and not loose_bad and tok not in found:
-                found.append(tok)
+            loose_bad = pat in (ROLE_NAME_LOOSE, LIST_NAME) and (tok[-1] in _NOT_NAME_END or tok[:2] in NOT_NAME)
+            if _is_name(tok) and not loose_bad:
+                if tok not in found:
+                    found.append(tok)
+                spans.append((m.start(1), m.end(1), tok))
                 pos = m.end()
             else:
                 # "고소인 성명: 이영희" — 이름 자리에 다른 역할어가 잡혔으면 그 자리부터 다시 찾는다
@@ -277,10 +287,15 @@ def regex_pass(text: str) -> tuple[str, Report]:
             if han not in found:
                 found.append(han)
             alias[lat] = han
+    ph_alias: dict[str, str] = {}  # 이미 자리표시가 된 사람 옆 괄호 속 로마자
+    for m in PH_PAREN_LATIN.finditer(text):
+        lat = re.sub(r"[ \t]+", " ", m.group(2).strip())
+        if lat not in NOT_LATIN:
+            ph_alias[lat] = m.group(1)
     for pat in (ROLE_LATIN, HONORIFIC_LATIN, LATIN_SSI):
         for m in pat.finditer(text):
             lat = re.sub(r"[ \t]+", " ", m.group(1).strip())
-            if lat in NOT_LATIN or lat in alias or lat in found or len(lat) < 3:
+            if lat in NOT_LATIN or lat in alias or lat in ph_alias or lat in found or len(lat) < 3:
                 continue
             found.append(lat)
     # 긴 이름부터 바꿔야 "김철수"가 "김철"보다 먼저 처리된다
@@ -288,6 +303,16 @@ def regex_pass(text: str) -> tuple[str, Report]:
     free = [f"[{p}]" for p in PSEUDO if f"[{p}]" not in text] + [f"[인물{i}]" for i in range(1, 100) if f"[인물{i}]" not in text]
     mapping = {name: free[i] for i, name in enumerate(found)}
     mapping.update({lat: mapping[han] for lat, han in alias.items()})
+    mapping.update(ph_alias)
+    # 로마자 이름은 4글자 이상인 조각도 같은 사람으로("Park Daniel Kim" → "Daniel")
+    for name, ph in list(mapping.items()):
+        if " " in name and re.search(r"[A-Za-z]", name):
+            for part in name.split(" "):
+                if len(part) >= 4 and part not in NOT_LATIN and part not in mapping:
+                    mapping[part] = ph
+    for a, b, tok in sorted(spans, reverse=True):
+        if text[a:b].replace(" ", "").replace("\t", "") == tok and tok in mapping:
+            text = text[:a] + mapping[tok] + text[b:]
     for name in sorted(mapping, key=len, reverse=True):
         if re.search(r"[A-Za-z]", name):
             # 로마자 이름은 대소문자 무시, 띄어쓰기 차이 허용, 영문 낱말 경계에서만
@@ -311,13 +336,17 @@ SUSPECT = re.compile(rf"(?<![가-힣\[])([가-힣]{{2,3}})(?=씨|님|에게|은\
 MASKED_NAME = re.compile(r"(?<![가-힣])([가-힣])(?:[OoＯ○◯0*]{1,2}|모)(?![가-힣])")
 
 
+_NOT_NAME_END = set("다하에터과와서라도를을은는이가의로관원장자인님들적권금액산차비료법률등측분명건회물품히게며면던든")
+
+
 def check(text: str, rep: Report | None = None) -> Report:
     rep = rep or Report()
     rep.blocking = sorted({k for k, p in BLOCKING if p.search(text)})
     sus: list[str] = []
     for m in SUSPECT.finditer(text):
         tok = m.group(1)
-        if _is_name(tok) and tok not in sus and tok not in NOT_NAME:
+        # 세 글자 이름만 본다. "하였다·지정하·이유에·조사관·신청서"처럼 끝 글자가 어미·조사·직함·서류인 것은 뺀다
+        if len(tok) == 3 and tok[-1] not in _NOT_NAME_END and _is_name(tok) and tok not in sus and tok not in NOT_NAME:
             sus.append(tok)
     # 영어 이름처럼 보이는 것(대문자로 시작하는 낱말 2~3개, 또는 대문자 낱말 2~3개) — 경고만
     for m in re.finditer(rf"(?<![A-Za-z\[])((?:{_LW}[ \t]+){{1,2}}{_LW}|(?:{_LU}[ \t]+){{1,2}}{_LU})(?![A-Za-z])", text):

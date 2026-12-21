@@ -243,3 +243,17 @@ def test_regex_removes_english_names():
         assert leaked not in out, leaked
     for kept in ("Apple", "KB국민은행", "PDF"):
         assert kept in out, kept
+
+
+def test_regex_catches_layout_from_real_pdf():
+    # 실서버 검토 화면에서 남아 있던 형태(2026-12-21)
+    t = ("배상명령 신청서\n피 고 인 1. 김철수(Park Daniel Kim)2. 박영희\n신 청 인한 소 라\n"
+         "피 고 인 1. [을](Park Daniel Kim, [주민등록번호])  서울 서초구 테헤란로 1, 12 동\n304 호(역삼동, 가나다아파트)  휴대전화: 010-1234-5678.\n"
+         "[병]([주민등록번호]) 서울 서초구 테헤란로 2, 105 호\n피고인 정민호은 서지훈에게 말하였다. 조사관은 이유에 대해 하였다. 임대차는 끝났다.\n"
+         "Daniel은 거부하였다. 법률 제12345호, [주소](이하 '이 사건 부동산')")
+    out, rep = deidentify.regex_pass(t)
+    for leaked in ("Park Daniel Kim", "Daniel", "박영희", "한 소 라", "12 동", "304 호", "역삼동", "가나다아파트", "105 호", "정민호"):
+        assert leaked not in out, leaked
+    for kept in ("법률 제12345호", "(이하 '이 사건 부동산')", "조사관", "임대차"):
+        assert kept in out, kept
+    assert rep.suspects == ["서지훈"]
