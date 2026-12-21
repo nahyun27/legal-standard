@@ -6,15 +6,14 @@ import JourneyTimeline from '@/components/JourneyTimeline';
 import PublicMetrics from '@/components/PublicMetrics';
 import { glossed } from '@/components/Glossed';
 import Reveal from '@/components/Reveal';
-import ServicesBrowser from '@/components/ServicesBrowser';
 import SituationChips from '@/components/SituationChips';
 import TrackChooser from '@/components/TrackChooser';
-import { TrustSeal } from '@/components/ui';
+import { ServiceCard, TrustSeal } from '@/components/ui';
 import WhyPrice from '@/components/WhyPrice';
 import { FAQ } from '@/data/faq';
 import { PROMISES } from '@/data/promises';
 import { JOURNEYS } from '@/data/journeys';
-import { getService, trackOf } from '@/data/services';
+import { SERVICES, getService, trackOf } from '@/data/services';
 import { COPY } from '@/lib/copy';
 import type { TrackKind } from '@/data/types';
 
@@ -102,7 +101,13 @@ export default function Home() {
         <div className="container">
           <h2>서비스와 가격</h2>
           <p className="lead">표시 가격은 부가세를 포함한 총액입니다. 공급가액·부가세 내역과 실비는 결제하기 전에 항목별로 보여 드립니다.</p>
-          <div style={{ marginTop: 32 }}><ServicesBrowser /></div>
+          {/* 홈에서는 지금 바로 신청할 수 있는 상품만 보이고, 전체 목록은 서비스 페이지로 */}
+          <div className="grid grid-3 shelf" style={{ marginTop: 32 }}>
+            {SERVICES.filter((s) => s.stage === 'pilot').map((s) => <ServiceCard key={s.slug} service={s} />)}
+          </div>
+          <div className="more-row">
+            <Link href="/services" className="btn btn-ghost">전체 {SERVICES.length}종 서비스·가격 보기 <ArrowRight size={16} /></Link>
+          </div>
           <p className="note">
             인지대·송달료 같은 실비는 표시 가격에 들어 있지 않습니다. 「수임약정」이 붙은 방식은 온라인으로 수임약정을 맺고 진행합니다.
             변호사가 사건을 맡지 않기로 하면 결제하신 돈은 전부 돌려드립니다.

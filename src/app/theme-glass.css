@@ -434,3 +434,23 @@ input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus
 .contact-card dd { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .contact-card > div { grid-template-columns: 84px minmax(0, 1fr); } }
 .next-steps, .next-step { min-width: 0; }
+
+/* ============ UI 1단계: 손님이 처음 보는 페이지 ============ */
+/* 약속 구역: 짙은 남색 대신 옅은 회색 바탕 + 흰 카드(눈이 편하게, 다른 구역과 같은 결) */
+.band-ink { background: var(--gray-50); color: var(--ink); }
+.band-ink .lead { color: var(--gray-600); }
+.tcell, .tcell:hover { background: #fff; border: 1px solid var(--gray-200); box-shadow: var(--glass-shadow); }
+.tcell h3 { color: var(--primary-700); font-size: var(--fs-lg); }
+.tcell p { color: var(--gray-600); font-size: var(--fs-md); line-height: 1.65; }
+.more-row { display: flex; justify-content: center; margin-top: 28px; }
+
+/* 구역 리듬: 제목-설명-내용 간격을 모든 구역에서 같게 */
+.band { padding-block: 88px; }
+.band-tight { padding-block: 72px; }
+@media (max-width: 620px) { .band { padding-block: 56px; } .band-tight { padding-block: 48px; } }
+.band h2 + .lead, .band h2 + p { margin-top: 8px; }
+
+/* 카드 공통: 흰 바탕, 옅은 선, 같은 둥글기, 올리면 살짝 뜸 */
+.card { background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; box-shadow: none; transition: box-shadow .2s, transform .2s, border-color .2s; }
+a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hover); transform: translateY(-2px); }
+.mini-tag { font-size: var(--fs-xs); font-weight: 600; }
