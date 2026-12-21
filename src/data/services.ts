@@ -36,7 +36,6 @@ export const ALL_SERVICES: Service[] = [
     area: 'civil',
     name: '지급명령 신청',
     summary: '차용증이나 거래 내역이 있는 돈을 재판 없이 받을 수 있게 하는 법원 절차입니다.',
-    tag: '여정 상품',
     tracks: [
       { kind: 'self', label: '서면만 받기', note: '신청서 + 전자소송 안내', amount: 110_000 },
       { kind: 'atty', label: '변호사에게 맡기기', note: '제출·송달·보정 대응', amount: 330_000, retainer: true },
@@ -76,7 +75,7 @@ export const ALL_SERVICES: Service[] = [
     name: '소액재판 소장',
     unit: '소가 3,000만 원 이하 금전 청구',
     summary: '지급명령에 이의가 들어왔거나 처음부터 소송으로 가야 할 때 쓰는 소장입니다. 전자소송으로 진행합니다.',
-    tag: '여정 상품',
+    tag: '다음 단계 가격 공개',
     tracks: [
       { kind: 'self', label: '서면만 받기', note: '소장 + 진행 안내', amount: 330_000 },
       { kind: 'atty', label: '변호사에게 맡기기', note: '서면·절차 수행, 기일은 본인 출석', amount: 748_000, retainer: true },
@@ -238,7 +237,7 @@ export const ALL_SERVICES: Service[] = [
     name: '형사 고소장',
     unit: '고소사실 1개당',
     summary: '사기, 횡령, 폭행, 명예훼손 같은 피해를 고소할 때 구성요건과 증거를 갖춰 쓰는 고소장입니다.',
-    tag: '여정 상품',
+    tag: '다음 단계 가격 공개',
     tracks: [
       { kind: 'self', label: '서면만 받기', note: '고소장 + 접수 안내', amount: 220_000 },
       { kind: 'atty', label: '변호사에게 맡기기', note: '고소대리인 선임계 제출 포함', amount: 550_000, retainer: true },
@@ -678,8 +677,26 @@ export const STAGE_LABEL = {
 } as const;
 
 /**
- * 공개하는 상품 — 변호사가 정한 최초 런칭 11개(상간자 소송은 원고·피고 둘로 나눠 12개) + 심화 사건 상담(2026-12-10).
- * 나머지는 ALL_SERVICES 에 남겨 두고(가격·문진 준비용) 목록·상세·사이트맵에는 내보내지 않는다. 열 때는 여기에 slug 를 더한다.
+ * 공개하는 상품 — 변호사가 정한 최초 런칭 11개(상간자 소송은 원고·피고 둘로 나눠 12개) + 심화 사건 상담(2026-12-10 결정, 2026-12-21 적용).
+ *
+ * 숨긴 상품(23개)은 지우지 않고 ALL_SERVICES 에 그대로 둔다 — 가격·설명·다음 단계 연결이 모두 살아 있다.
+ * 숨기면: 서비스 목록·메뉴·상세(주소로 들어와도 404)·사이트맵·홈·단계별 총비용·사건 진단 추천·진단 선택지에서 빠진다.
+ *
+ * ▶ 다시 공개하는 법: 아래 LAUNCH_SLUGS 에 slug 한 줄을 더한다. 그것만으로 위 모든 곳에 다시 나타난다
+ *   (진단 선택지는 diagnosis.ts 의 optionOpen 이 공개 상품을 보고 자동으로 되살린다).
+ *   접수(문진)까지 열려면 stage 를 'pilot' 으로 바꾸고, 백엔드 catalog.py 가격과 맞는지 tests/test_catalog.py 로 확인한다.
+ *
+ * 숨긴 상품 목록(2026-12-21):
+ *   민사  small-claims 소액재판 소장 · answer-brief 답변서·준비서면 · seizure 채권 압류 및 추심 · asset-disclosure 재산명시 ·
+ *         debtor-registry 채무불이행자명부 · asset-inquiry 법원 재산조회 · cost-fixation 소송비용액 확정 · settlement 합의서 ·
+ *         provisional-attachment 부동산·채권 가압류
+ *   형사  victim-opinion 의견서 · criminal-mediation 형사조정 조력 · suspect-defense 피의사건 정찰 변호
+ *   가사  inheritance-package 상속포기·한정승인 · inheritance-division 상속재산분할협의서·특별대리인 · guardianship 성년·한정후견 ·
+ *         name-change 개명 · divorce-suit 이혼 소송 · child-support-order 양육비 직접지급명령
+ *   행정  license-relief 운전면허 구제 · school-violence 학교폭력 대응
+ *   자문  contract-review 계약서 검토 · agency-media 기관·언론 대응 · labor-hr 노무·인사
+ *   홈에서 빠진 링크: 히어로 칩 「계약서에 문제없는지 확인하고 싶어요」(contract-review), 고민 카드 「계약서에 불리한 조항이…」
+ *   (contract-review → 임차권등기명령 카드로 교체). 계약서 검토를 열 때 SituationChips·HomeConcerns 에 되돌릴 것.
  */
 export const LAUNCH_SLUGS = new Set([
   'certified-letter', 'payment-order', 'lease-registration', 'evidence-preservation',

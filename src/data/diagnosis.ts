@@ -8,6 +8,7 @@
  * "어떤 절차를 살펴볼지" 안내이고, 최종 판단은 접수 뒤 변호사가 자료를 보고 한다. 기한 문구는 법 조문 기준이며
  * 문항·결과 문구 전체는 담당 변호사 검토 후 확정할 것(초안).
  */
+import { getService } from './services';
 import type { Area } from './types';
 
 export interface DxOption {
@@ -660,3 +661,22 @@ export const DX_RESULTS: Record<string, DxResult> = {
     services: ['advanced'],
   },
 };
+
+
+// ---- 공개 상품에 맞춰 선택지 감추기 ------------------------------------------
+// 상품은 services.ts 의 LAUNCH_SLUGS 에 든 것만 공개한다. 추천 상품이 모두 비공개인 결과로만 이어지는 선택지는
+// 화면에서 감춘다(데이터는 그대로 둔다). LAUNCH_SLUGS 에 상품을 더하면 해당 선택지가 저절로 다시 나타난다.
+
+function resultOpen(id: string): boolean {
+  const r = DX_RESULTS[id];
+  if (!r || r.services.length === 0) return true;
+  return r.services.some((s) => getService(s)) || (r.extras ?? []).some((x) => getService(x.service));
+}
+
+/** 이 선택지를 골랐을 때 공개 상품이 있는 결과에 닿을 수 있는지 */
+export function optionOpen(o: DxOption, seen: Set<string> = new Set()): boolean {
+  if (o.result) return resultOpen(o.result);
+  if (!o.next || seen.has(o.next)) return true;
+  seen.add(o.next);
+  return (DX_QUESTIONS[o.next]?.options ?? []).some((x) => optionOpen(x, seen));
+}

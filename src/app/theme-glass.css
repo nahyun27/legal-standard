@@ -566,3 +566,4 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .privacy-card h3 { font-size: var(--fs-lg); margin-bottom: 6px; }
 .privacy-card p { color: var(--gray-600); font-size: var(--fs-md); line-height: 1.65; }
 .review-rail { scroll-padding-inline: max(22px, calc((100vw - var(--container)) / 2 + 22px)); }
+.dx-none { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: var(--fs-sm); color: var(--primary-600); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

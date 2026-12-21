@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Pencil, RotateCcw } from 'lucide-react';
 import { ServiceCard } from '@/components/ui';
-import { DX_QUESTIONS, DX_RESULTS, DX_START, type DxOption, type DxProcedure } from '@/data/diagnosis';
+import { DX_QUESTIONS, DX_RESULTS, DX_START, optionOpen, type DxOption, type DxProcedure } from '@/data/diagnosis';
 import { AREA_LABEL, PREP, getService } from '@/data/services';
 import type { Service } from '@/data/types';
 
@@ -89,12 +89,16 @@ function QuestionCard({ qid, onChoose, onBack, step }: { qid: string; onChoose: 
       <h2 id={`dx-${qid}`}>{q.title}</h2>
       {q.hint && <p className="sub">{q.hint}</p>}
       <div className="dx-options" role="list">
-        {q.options.map((o, i) => (
+        {/* 고른 번호(i)는 원래 목록 기준으로 저장하므로 감춘 선택지는 건너뛰기만 한다 */}
+        {q.options.map((o, i) => optionOpen(o) && (
           <button key={o.label} type="button" role="listitem" className="dx-option" onClick={() => onChoose(i)}>
             <span>{o.label}</span><ArrowRight size={16} aria-hidden="true" />
           </button>
         ))}
       </div>
+      {q.options.some((o) => !optionOpen(o)) && (
+        <Link href="/services/advanced" className="dx-none">여기에 해당하는 게 없어요. 변호사에게 먼저 상담받을게요 <ArrowRight size={15} aria-hidden="true" /></Link>
+      )}
       {onBack && <button type="button" className="btn btn-ghost dx-back" onClick={onBack}><ArrowLeft size={16} /> 이전 질문</button>}
     </section>
   );
@@ -106,7 +110,10 @@ function ResultView({ id, options, onBack, onReset }: { id: string; options: DxO
   const extras = (r.extras ?? []).filter((x) => tags.has(x.tag));
   const procedures = [...r.procedures, ...extras.map((x) => x.procedure)];
   const facts = options.map((o) => o.fact).filter(Boolean) as string[];
-  const services = uniq([...r.services, ...extras.map((x) => x.service)]).map(getService).filter(Boolean) as Service[];
+  const open = uniq([...r.services, ...extras.map((x) => x.service)]).map(getService).filter(Boolean) as Service[];
+  // 맞는 정찰가 상품이 아직 공개 전이면(런칭 11개 밖) 막다른 길 대신 심화 사건 상담으로 잇는다
+  const toConsult = open.length === 0;
+  const services = toConsult ? [getService('advanced')!] : open;
   const related = (r.related ?? []).filter((s) => !services.some((x) => x.slug === s)).map(getService).filter(Boolean) as Service[];
   const main = services[0];
 
@@ -151,7 +158,8 @@ function ResultView({ id, options, onBack, onReset }: { id: string; options: DxO
 
       {services.length > 0 && (
         <div className="dx-block">
-          <h3>관련 서비스와 가격</h3>
+          <h3>{toConsult ? '이렇게 진행할 수 있어요' : '관련 서비스와 가격'}</h3>
+          {toConsult && <p className="sub" style={{ marginBottom: 12 }}>이 상황에 맞는 정찰가 상품은 아직 준비 중입니다. 담당 변호사가 내용을 먼저 보고 진행 방법과 비용을 안내해 드립니다.</p>}
           <div className="grid grid-2 dx-services">{services.map((s) => <ServiceCard key={s.slug} service={s} />)}</div>
         </div>
       )}

@@ -64,7 +64,7 @@ export default function ServicesBrowser() {
             전체
             <small>{SERVICES.filter((s) => s.area !== 'consult').length}</small>
           </button>
-          {AREAS.map((a) => (
+          {AREAS.filter((a) => SERVICES.some((s) => s.area === a)).map((a) => (
             <button key={a} role="tab" aria-selected={area === a} className={area === a ? 'on' : ''} onClick={() => pickArea(a)}>
               {AREA_LABEL[a]}
               <small>{SERVICES.filter((s) => s.area === a).length}</small>

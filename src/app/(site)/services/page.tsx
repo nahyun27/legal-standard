@@ -84,7 +84,7 @@ export default function ServicesPage() {
             <summary>
               <span><b>전체 가격표</b> 모든 상품의 두 가지 가격과 처리 기간을 한 표로 봅니다</span>
             </summary>
-            {(Object.keys(AREA_LABEL) as Exclude<Area, 'consult'>[]).map((area) => (
+            {(Object.keys(AREA_LABEL) as Exclude<Area, 'consult'>[]).filter((area) => SERVICES.some((s) => s.area === area)).map((area) => (
               <div key={area} className="price-tier">
                 <h3>{AREA_LABEL[area]}</h3>
                 <div className="table-wrap">

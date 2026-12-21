@@ -11,7 +11,7 @@ const CONCERNS = [
   { text: '법원 양식은 받았는데 무엇을 적어야 할지 모르겠어요', go: '지급명령 신청', href: '/services/payment-order' },
   { text: '변호사 상담비가 얼마일지 몰라 망설여져요', go: '서비스·가격', href: '#price' },
   { text: '내 주소를 상대방에게 알리고 싶지 않아요', go: '내용증명 발송', href: '/services/certified-letter' },
-  { text: '계약서에 불리한 조항이 없는지 걱정돼요', go: '계약서 검토', href: '/services/contract-review' },
+  { text: '이사를 가야 하는데 보증금을 아직 못 받았어요', go: '임차권등기명령', href: '/services/lease-registration' },
 ];
 
 export default function HomeConcerns() {
