@@ -232,3 +232,14 @@ def test_ai_batch_runs_pending_in_background(client, db, monkeypatch):
     client.post("/api/v1/admin/exemplars/ai-pending")
     st = client.get("/api/v1/admin/exemplars/ai-pending").json()
     assert st["waiting"] == 0 and st["failed"] == 5
+
+
+def test_regex_removes_english_names():
+    t = ("원고 John Smith\n피고 HONG GILDONG\n피고 홍길동(Hong Gil-dong)은 돈을 빌렸습니다. HONG GIL-DONG 명의 계좌.\n"
+         "참고인 Ms. Emily Park은 진술하였습니다. Michael Brown 씨가 연락했습니다. Michael Brown은 왔습니다.\n"
+         "피고는 Apple 제품을 샀고 KB국민은행, PDF 파일을 언급했습니다.")
+    out, rep = deidentify.regex_pass(t)
+    for leaked in ("John Smith", "HONG GILDONG", "Hong Gil-dong", "HONG GIL-DONG", "Emily Park", "Michael Brown", "홍길동"):
+        assert leaked not in out, leaked
+    for kept in ("Apple", "KB국민은행", "PDF"):
+        assert kept in out, kept

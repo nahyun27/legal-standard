@@ -162,6 +162,20 @@ SURNAMES = set(
 )
 PSEUDO = ["갑", "을", "병", "정", "무", "기", "경", "신", "임", "계"]
 
+# ---- 영어(로마자) 이름 ----
+# "원고 John Smith", "피고 HONG GILDONG", "홍길동(Hong Gil-dong)", "Mr. Smith", "Smith 씨"
+_LW = r"[A-Z][a-z'’]+(?:-[A-Za-z][a-z'’]+)?"       # John, Gil-dong, O'Neil
+_LU = r"[A-Z]{2,}(?:-[A-Z]{2,})?"                    # HONG, GIL-DONG
+LATIN_NAME = rf"(?:{_LW}(?:[ \t]+{_LW}){{0,3}}|{_LU}(?:[ \t]+{_LU}){{1,3}})(?![A-Za-z])"
+ROLE_LATIN = re.compile(rf"(?<![가-힣])(?:{_roles_re(ROLES + '|' + LOOSE_ROLES)})[ \t]*[:：]?[ \t]*[(（]?[ \t]*(?:(?:Mr|Ms|Mrs|Miss|Dr)\.?[ \t]+)?({LATIN_NAME})")
+HONORIFIC_LATIN = re.compile(rf"(?<![A-Za-z])(?:Mr|Ms|Mrs|Miss|Dr)\.?[ \t]+({LATIN_NAME})")
+LATIN_SSI = re.compile(rf"(?<![A-Za-z])({LATIN_NAME})[ \t]?(?:씨|님)")
+# 한글 이름 바로 뒤 괄호 속 로마자: 같은 사람으로 본다
+PAREN_LATIN = re.compile(rf"(?<![가-힣])({NAME})[ \t]*[(（][ \t]*({LATIN_NAME})[ \t]*[)）]")
+# 이름이 아닌 흔한 영문(기관·약어·서식 낱말)
+NOT_LATIN = {"PDF", "HWP", "DOCX", "Inc", "Co", "Ltd", "Corp", "LLC", "Korea", "Seoul", "Bank", "Email", "Tel", "Fax", "No", "Date",
+             "Page", "Re", "To", "From", "Dear", "Attn", "Plaintiff", "Defendant", "Court", "Case", "Total", "Amount", "Note"}
+
 
 @dataclass
 class Report:
@@ -255,14 +269,34 @@ def regex_pass(text: str) -> tuple[str, Report]:
             else:
                 # "고소인 성명: 이영희" — 이름 자리에 다른 역할어가 잡혔으면 그 자리부터 다시 찾는다
                 pos = m.start(1) if m.start(1) > m.start() else m.start() + 1
+    # 영어 이름: 한글 이름 옆 괄호 속 로마자는 같은 사람으로 묶는다
+    alias: dict[str, str] = {}
+    for m in PAREN_LATIN.finditer(text):
+        han, lat = re.sub(r"[ \t]", "", m.group(1)), m.group(2).strip()
+        if _is_name(han) and lat not in NOT_LATIN:
+            if han not in found:
+                found.append(han)
+            alias[lat] = han
+    for pat in (ROLE_LATIN, HONORIFIC_LATIN, LATIN_SSI):
+        for m in pat.finditer(text):
+            lat = re.sub(r"[ \t]+", " ", m.group(1).strip())
+            if lat in NOT_LATIN or lat in alias or lat in found or len(lat) < 3:
+                continue
+            found.append(lat)
     # 긴 이름부터 바꿔야 "김철수"가 "김철"보다 먼저 처리된다
     # 이미 글에 있는 가명(예: AI 결과를 다시 검사할 때)은 건너뛴다
     free = [f"[{p}]" for p in PSEUDO if f"[{p}]" not in text] + [f"[인물{i}]" for i in range(1, 100) if f"[인물{i}]" not in text]
     mapping = {name: free[i] for i, name in enumerate(found)}
+    mapping.update({lat: mapping[han] for lat, han in alias.items()})
     for name in sorted(mapping, key=len, reverse=True):
+        if re.search(r"[A-Za-z]", name):
+            # 로마자 이름은 대소문자 무시, 띄어쓰기 차이 허용, 영문 낱말 경계에서만
+            pat = r"[ \t]+".join(map(re.escape, name.split(" ")))
+            text = re.sub(rf"(?<![A-Za-z]){pat}(?![A-Za-z])", mapping[name], text, flags=re.IGNORECASE)
+            continue
         spaced = "[ \t]?".join(map(re.escape, name))  # "김철수"와 "김 철 수"를 함께
         text = re.sub(rf"(?<![가-힣]){spaced}", mapping[name], text)
-    rep.names = len(mapping)
+    rep.names = len(set(mapping.values()))
 
     check(text, rep)
     return text, rep
@@ -284,6 +318,11 @@ def check(text: str, rep: Report | None = None) -> Report:
     for m in SUSPECT.finditer(text):
         tok = m.group(1)
         if _is_name(tok) and tok not in sus and tok not in NOT_NAME:
+            sus.append(tok)
+    # 영어 이름처럼 보이는 것(대문자로 시작하는 낱말 2~3개, 또는 대문자 낱말 2~3개) — 경고만
+    for m in re.finditer(rf"(?<![A-Za-z\[])((?:{_LW}[ \t]+){{1,2}}{_LW}|(?:{_LU}[ \t]+){{1,2}}{_LU})(?![A-Za-z])", text):
+        tok = m.group(1)
+        if tok not in sus and not any(w in NOT_LATIN for w in tok.split()):
             sus.append(tok)
     rep.suspects = sus[:30]
     return rep
