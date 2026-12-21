@@ -12,6 +12,7 @@
 본문은 감사 기록에 남기지 않는다(건수·길이만).
 """
 
+import logging
 import re
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -28,6 +29,7 @@ from app.drafting import deidentify, llm
 from app.models.draft import DraftExemplar
 from app.models.user import User
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/exemplars", tags=["admin-exemplars"])
 
 MAX_UPLOAD = 15 * 1024 * 1024
@@ -167,15 +169,26 @@ async def upload_pending(request: Request, files: list[UploadFile] = File(defaul
         except deidentify.ExtractError as e:
             results.append({"name": name, "ok": False, "error": str(e)})
             continue
+        except Exception:
+            log.exception("exemplar upload: 글자 처리 실패")  # 본문·파일 이름은 남기지 않는다
+            results.append({"name": name, "ok": False, "error": "파일을 처리하지 못했습니다. 다른 형식(DOCX·HWPX)으로 저장해 다시 올려 주세요."})
+            continue
         finally:
             data = raw = None
         slug = deidentify.guess_slug(out) or "unclassified"
         d = rep.as_dict()
         d["guessed"] = slug != "unclassified"
-        e = DraftExemplar(service_slug=slug, title=_title(db, slug, None), content=out, deid_report=d,
-                          created_by=staff.id, active=True, deidentified_checked_by=None)
-        db.add(e)
-        db.flush()
+        try:
+            # 파일 하나가 저장에 실패해도 나머지는 살린다(파일마다 세이브포인트)
+            with db.begin_nested():
+                e = DraftExemplar(service_slug=slug, title=_title(db, slug, None), content=out, deid_report=d,
+                                  created_by=staff.id, active=True, deidentified_checked_by=None)
+                db.add(e)
+                db.flush()
+        except Exception:
+            log.exception("exemplar upload: 저장 실패")
+            results.append({"name": name, "ok": False, "error": "저장하지 못했습니다. 다른 형식(DOCX·HWPX)으로 저장해 다시 올려 주세요."})
+            continue
         results.append({"name": name, "ok": True, "id": e.id, "service_slug": slug, "leftovers": rep.blocking})
     saved = [r for r in results if r["ok"]]
     record(db, "exemplar.upload", actor_id=staff.id, target_type="exemplar", target_id=None,

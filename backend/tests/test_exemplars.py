@@ -150,3 +150,26 @@ def test_long_role_words_are_not_split():
     for leaked in ("홍길동", "김철수", "이영희"):
         assert leaked not in out, leaked
     assert "피고소인" in out and "피신청인" in out
+
+
+def test_upload_strips_nul_and_one_bad_file_does_not_sink_batch(client, db, monkeypatch):
+    # PDF 에서 뽑은 글자에 NUL 이 섞이면 Postgres 가 저장을 거부해 500 이 났다(실서버 7개 업로드 실패)
+    make_user(client, db, "변호사", lawyer=True)
+    assert "\x00" not in deidentify.normalize("가\x00나\x07다\ud800라\n마")
+    real = deidentify.extract_text
+
+    def fake(name, data):
+        if name.startswith("boom"):
+            raise RuntimeError("예상 못 한 오류")
+        return real(name, data)
+
+    monkeypatch.setattr(deidentify, "extract_text", fake)
+    files = [
+        ("files", ("nul.txt", ("지급명령 신청서\x00\n" + SAMPLE).encode(), "text/plain")),
+        ("files", ("boom.txt", b"x", "text/plain")),
+        ("files", ("ok.txt", ("고소장\n" + SAMPLE).encode(), "text/plain")),
+    ]
+    r = client.post("/api/v1/admin/exemplars/upload", files=files)
+    assert r.status_code == 200, r.text
+    assert [x["ok"] for x in r.json()["results"]] == [True, False, True]
+    assert all("\x00" not in e.content for e in db.query(DraftExemplar).all())

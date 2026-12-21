@@ -71,7 +71,13 @@ def extract_text(filename: str, data: bytes) -> str:
     raise ExtractError("HWPX·DOCX·PDF·TXT 파일만 올릴 수 있습니다.")
 
 
+# PDF 에서 뽑은 글자에는 NUL(\x00)·제어 문자·짝 없는 서러게이트가 섞여 나올 때가 있다.
+# Postgres 는 NUL 이 든 글자를 저장하지 못해(500) 미리 지운다. 줄바꿈·탭은 남긴다.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
+
+
 def normalize(text: str) -> str:
+    text = _CONTROL.sub("", text)
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace(" ", " ")
     text = re.sub(r"[ \t]+\n", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()

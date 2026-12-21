@@ -190,28 +190,40 @@ function UploadCard({ onDone, onError }: { onDone: (msg: string) => void; onErro
     const results: UploadResult[] = [];
     try {
       // 파일은 5개씩 나눠 보낸다(한 요청이 짧게 끝나도록)
-      const batches: FormData[] = [];
+      // 한 묶음이 실패해도 나머지 묶음은 계속 보내고, 실패한 묶음의 파일은 「읽지 못한 파일」로 보여 준다
+      const batches: { fd: FormData; names: string[] }[] = [];
       if (mode === 'file') {
-        for (let i = 0; i < files.length; i += 5) {
-          const fd = new FormData();
-          files.slice(i, i + 5).forEach((f) => fd.append('files', f));
-          batches.push(fd);
+        // 5개 또는 20MB 를 넘지 않게 묶는다(서버는 요청 하나에 25MB 까지 받음)
+        let part: File[] = []; let size = 0;
+        const flush = () => {
+          if (!part.length) return;
+          const fd = new FormData(); part.forEach((f) => fd.append('files', f));
+          batches.push({ fd, names: part.map((f) => f.name) }); part = []; size = 0;
+        };
+        for (const f of files) {
+          if (part.length >= 5 || (part.length && size + f.size > 20 * 1024 * 1024)) flush();
+          part.push(f); size += f.size;
         }
+        flush();
       } else {
-        const fd = new FormData(); fd.append('text', paste); batches.push(fd);
+        const fd = new FormData(); fd.append('text', paste); batches.push({ fd, names: ['붙여넣은 본문'] });
       }
-      for (const fd of batches) {
-        const res = await fetch(`${V1}/admin/exemplars/upload`, { method: 'POST', credentials: 'include', body: fd });
-        if (!res.ok) {
-          let m = `올리지 못했습니다 (${res.status})`;
+      for (const { fd, names } of batches) {
+        let m = '';
+        try {
+          const res = await fetch(`${V1}/admin/exemplars/upload`, { method: 'POST', credentials: 'include', body: fd });
+          if (res.ok) { results.push(...(await res.json() as { results: UploadResult[] }).results); continue; }
+          m = res.status === 413 ? '파일이 너무 큽니다. 한 번에 올리는 개수를 줄여 주세요.' : `서버 오류로 올리지 못했습니다 (${res.status})`;
           try { const j = await res.json(); if (typeof j.detail === 'string') m = j.detail; } catch { /* 본문 없음 */ }
-          throw new Error(m);
-        }
-        results.push(...(await res.json() as { results: UploadResult[] }).results);
+        } catch { m = '네트워크 오류로 올리지 못했습니다.'; }
+        results.push(...names.map((name) => ({ name, ok: false, error: m })));
       }
       const ok = results.filter((r) => r.ok).length;
       setFailed(results.filter((r) => !r.ok));
-      setFiles([]); setPaste(''); setSkipped([]);
+      // 실패한 파일은 목록에 남겨 바로 다시 올릴 수 있게 한다
+      const bad = new Set(results.filter((r) => !r.ok).map((r) => r.name));
+      setFiles(files.filter((f) => bad.has(f.name))); setSkipped([]);
+      if (!bad.size) setPaste('');
       if (fileInput.current) fileInput.current.value = '';
       if (ok) onDone(`${ok}건을 올렸습니다. 개인정보를 지운 본만 「검토 대기」에 저장했습니다 — 원본은 저장하지 않았습니다.`);
     } catch (e) {
