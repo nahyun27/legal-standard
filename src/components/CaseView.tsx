@@ -1,5 +1,6 @@
 'use client';
 
+import ReviewWrite from '@/components/ReviewWrite';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -88,7 +89,7 @@ export default function CaseView({ id, justPaid }: { id: number; justPaid: boole
 
   const stage = STAGE_OF[c.status];
   const service = getService(c.service_slug);
-  const nexts = (service?.next ?? []).map((n) => ({ ...n, s: getService(n.slug)! }));
+  const nexts = (service?.next ?? []).flatMap((n) => { const s = getService(n.slug); return s ? [{ ...n, s }] : []; });
   const evidence = c.files.filter((f) => f.kind === 'evidence');
   const documents = c.files.filter((f) => f.kind === 'document');
   const canUpload = ['pending_payment', 'reviewing', 'in_progress'].includes(c.status);
@@ -152,6 +153,7 @@ export default function CaseView({ id, justPaid }: { id: number; justPaid: boole
               ))}
             </div>
           )}
+          {c.status === 'delivered' && <ReviewWrite caseId={c.id} />}
 
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>

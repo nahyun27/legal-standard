@@ -15,7 +15,7 @@ import { useCountUp } from '@/lib/useCountUp';
  * 구간형 가격이 섞이면 총액도 "하한~상한"으로, 가격 미정 단계는 합계에서 빼고 그 사실을 표시한다.
  */
 export default function JourneyTimeline({ journey }: { journey: Journey }) {
-  const steps = journey.steps.map((st) => ({ ...st, service: getService(st.serviceSlug)! }));
+  const steps = journey.steps.flatMap((st) => { const service = getService(st.serviceSlug); return service ? [{ ...st, service }] : []; });
   const [on, setOn] = useState<boolean[]>(() => steps.map((_, i) => i < journey.baseCaseSteps));
   const [track, setTrack] = useState<TrackKind>('self');
 

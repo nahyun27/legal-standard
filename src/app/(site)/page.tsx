@@ -5,7 +5,9 @@ import HomeConcerns from '@/components/HomeConcerns';
 import JourneyTimeline from '@/components/JourneyTimeline';
 import PublicMetrics from '@/components/PublicMetrics';
 import { glossed } from '@/components/Glossed';
+import PrivacyGuard from '@/components/PrivacyGuard';
 import Reveal from '@/components/Reveal';
+import ReviewsShelf from '@/components/ReviewsShelf';
 import SituationChips from '@/components/SituationChips';
 import TrackChooser from '@/components/TrackChooser';
 import { ServiceCard, TrustSeal } from '@/components/ui';
@@ -157,6 +159,10 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <PrivacyGuard />
+
+      <ReviewsShelf />
 
       <section className="band" id="faq">
         <div className="container">

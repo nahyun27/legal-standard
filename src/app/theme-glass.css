@@ -498,3 +498,71 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 @media (max-width: 620px) {
   .intake-layout .form-actions .btn { min-height: 52px; flex: 1; }
 }
+
+/* ============ UI 3단계: 내 사건 ============ */
+.case-card { padding: 20px 22px; }
+.case-next { margin-top: 10px; font-size: var(--fs-sm); color: var(--gray-600); background: var(--gray-50); border-radius: 10px; padding: 9px 12px; }
+.case-next.is-todo { color: var(--primary-700); background: var(--primary-50); font-weight: 600; }
+.case-progress { background: var(--gray-100); height: 6px; border-radius: 6px; }
+.case-progress span { background: var(--primary-600); border-radius: 6px; }
+.case-card.is-done .case-progress span { background: var(--good); }
+.status-pill { font-weight: 600; font-size: var(--fs-cap); }
+/* 사건 상세: 진행 점은 남색, 금액은 기본 글자색 */
+.stepper li.done::after, .stepper li.done .dot, .stepper .done > span:first-child { background: var(--primary-600); border-color: var(--primary-600); }
+.cv-pay .num, .pay-table .num { color: var(--ink); }
+.empty-cases { text-align: center; padding: 40px 24px; }
+.stepper li.done .dot { background: var(--primary-600); border-color: var(--primary-600); }
+.stepper li.done::before, .stepper li.now::before { background: var(--primary-600); }
+.stepper li.now .dot { border-color: var(--primary-600); color: var(--primary-600); }
+.table.compact .num { color: var(--ink); }
+.page-hero + .container .detail, .section > .detail { margin-top: 0; }
+/* 제목 구역과 본문 사이: 두 여백이 겹쳐 커지던 것을 하나로 */
+.page-hero { padding-bottom: 28px; }
+.page-hero + .section, .page-hero + .container.section { padding-top: 4px; }
+.page-hero + .band, .page-hero + .band-tight { padding-top: 32px; }
+@media (max-width: 620px) { .page-hero { padding-block: 32px 20px; } }
+
+/* ============ UI 4단계: 관리자 ============ */
+/* 손님 화면과 같은 색·글자, 더 촘촘하게. 왼쪽 메뉴는 밝은 회색 면으로 */
+.admin { background: var(--gray-50); }
+.admin-side { background: #fff; color: var(--gray-600); border-right: 1px solid var(--gray-200); }
+.admin-brand { color: var(--ink); }
+.admin-brand .dot { background: var(--primary-600); }
+.admin-side nav a { color: var(--gray-600); font-weight: 500; font-size: var(--fs-sm); padding: 9px 12px; }
+.admin-side nav a:hover { background: var(--gray-50); color: var(--ink); }
+.admin-side nav a.active { background: var(--primary-50); color: var(--primary-700); font-weight: 600; }
+.admin-me { border-top-color: var(--gray-200); }
+.admin-me b { color: var(--ink); }
+.admin-me-actions a, .admin-me-actions button { color: var(--gray-500); }
+.admin-me-actions a:hover, .admin-me-actions button:hover { color: var(--ink); }
+.admin h1 { font-size: var(--fs-xl); }
+.admin h2, .admin-card h2 { font-size: var(--fs-lg); font-weight: 600; }
+.admin-card { border-color: var(--gray-200); border-radius: 14px; box-shadow: none; }
+.admin .table { font-size: var(--fs-sm); }
+.admin .table th, .admin .table td { padding: 10px 12px; vertical-align: middle; }
+.admin .table th { position: sticky; top: 0; z-index: 1; background: var(--gray-50); color: var(--gray-500); font-weight: 600; }
+.admin .table tbody tr:hover td { background: var(--gray-50); }
+.admin .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.admin .filters select, .admin .filters input { border-color: var(--gray-200); border-radius: 8px; min-height: 36px; font-size: var(--fs-sm); }
+
+/* ============ 이용 후기 ============ */
+.review-rail { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 28px max(22px, calc((100vw - var(--container)) / 2 + 22px)) 12px; scrollbar-width: none; }
+.review-rail::-webkit-scrollbar { display: none; }
+.review-card { flex: 0 0 min(340px, 82vw); scroll-snap-align: start; background: #fff; border: 1px solid var(--gray-200); border-radius: 20px; padding: 24px 24px 20px; display: flex; flex-direction: column; gap: 10px; }
+.review-card h3 { font-size: var(--fs-lg); margin: 0; }
+.review-body { color: var(--gray-700); font-size: var(--fs-md); line-height: 1.7; flex: 1; }
+.review-meta { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--gray-500); }
+.review-tag { background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 999px; padding: 3px 10px; font-weight: 600; color: var(--gray-700); font-size: var(--fs-cap); }
+.review-stars { color: #f5b301; letter-spacing: 2px; font-size: var(--fs-body); }
+.review-stars span { color: var(--gray-200); }
+.review-form .star-pick { display: flex; gap: 4px; margin: 12px 0 8px; }
+.star-pick button { background: none; border: 0; padding: 2px; color: var(--gray-200); cursor: pointer; }
+.star-pick button.on { color: #f5b301; }
+.review-mine p { margin-top: 6px; }
+.review-admin-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.privacy-grid { margin-top: 32px; gap: 16px; }
+.privacy-card { background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; padding: 22px; }
+.privacy-icon { display: inline-flex; width: 44px; height: 44px; border-radius: 12px; align-items: center; justify-content: center; background: var(--primary-50); color: var(--primary-600); margin-bottom: 14px; }
+.privacy-card h3 { font-size: var(--fs-lg); margin-bottom: 6px; }
+.privacy-card p { color: var(--gray-600); font-size: var(--fs-md); line-height: 1.65; }
+.review-rail { scroll-padding-inline: max(22px, calc((100vw - var(--container)) / 2 + 22px)); }

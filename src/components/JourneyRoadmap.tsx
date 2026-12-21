@@ -7,7 +7,7 @@ import { won } from '@/lib/format';
  * 기본 경로 단계는 실선·진한 점, 조건부 단계(상대가 이의하면 등)는 점선·빈 점.
  */
 export default function JourneyRoadmap({ journey }: { journey: Journey }) {
-  const steps = journey.steps.map((st) => ({ ...st, service: getService(st.serviceSlug)! }));
+  const steps = journey.steps.flatMap((st) => { const service = getService(st.serviceSlug); return service ? [{ ...st, service }] : []; });
   return (
     <ol className="roadmap" style={{ '--n': steps.length } as React.CSSProperties}>
       {steps.map((s, i) => {

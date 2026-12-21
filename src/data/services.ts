@@ -11,7 +11,7 @@ import type { Area, PrepKey, Service, Track, TrackKind } from './types';
 const APPEAR = { label: '변론기일 출석', per: '기일 1회당', options: [{ label: '출석 1회', amount: 770_000 }] };
 const MEDIATE = { label: '조정기일 출석', per: '기일 1회당', options: [{ label: '출석 1회', amount: 770_000 }] };
 
-export const SERVICES: Service[] = [
+export const ALL_SERVICES: Service[] = [
   // ── 민사 ─────────────────────────────────────────────────────
   {
     slug: 'certified-letter',
@@ -676,6 +676,18 @@ export const STAGE_LABEL = {
   launch: '오픈 예정',
   later: '준비 중',
 } as const;
+
+/**
+ * 공개하는 상품 — 변호사가 정한 최초 런칭 11개(상간자 소송은 원고·피고 둘로 나눠 12개) + 심화 사건 상담(2026-12-10).
+ * 나머지는 ALL_SERVICES 에 남겨 두고(가격·문진 준비용) 목록·상세·사이트맵에는 내보내지 않는다. 열 때는 여기에 slug 를 더한다.
+ */
+export const LAUNCH_SLUGS = new Set([
+  'certified-letter', 'payment-order', 'lease-registration', 'evidence-preservation',
+  'complaint', 'objection', 'petition', 'restitution',
+  'divorce-mediation', 'divorce-agreement', 'paramour-plaintiff', 'paramour-defendant',
+  'advanced',
+]);
+export const SERVICES: Service[] = ALL_SERVICES.filter((s) => LAUNCH_SLUGS.has(s.slug));
 
 export function getService(slug: string) {
   return SERVICES.find((s) => s.slug === slug);

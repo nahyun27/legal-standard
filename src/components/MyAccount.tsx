@@ -11,6 +11,17 @@ import { won } from '@/lib/format';
 
 // 사건 카드 진행 막대(%) — 고객용 5단계 기준
 const PROGRESS: Record<string, number> = { pending_payment: 8, reviewing: 25, in_progress: 50, lawyer_review: 70, approved: 85, delivered: 100, rejected: 100, canceled: 0 };
+// 카드마다 "지금 할 일" 한 줄 — 의뢰인이 다음에 무엇을 하면 되는지
+const NEXT_STEP: Record<string, string> = {
+  pending_payment: '결제하면 담당 변호사가 수임 검토를 시작합니다',
+  reviewing: '담당 변호사가 수임 여부를 검토하고 있어요',
+  in_progress: '담당 변호사가 서면을 준비하고 있어요',
+  lawyer_review: '담당 변호사가 서면을 최종 검토하고 있어요',
+  approved: '서면이 확정되어 발송·제출을 준비하고 있어요',
+  delivered: '완성된 서면을 확인할 수 있어요',
+  rejected: '수임하지 않게 되어 결제 금액을 전부 돌려드렸어요',
+  canceled: '취소한 사건이에요',
+};
 const PROVIDER_LABEL = { kakao: '카카오', naver: '네이버', dev: '개발용', password: '이메일' } as const;
 
 export default function MyAccount() {
@@ -92,6 +103,7 @@ export default function MyAccount() {
                   <h3>{c.service_name}</h3>
                   <p>{c.opponent_name ? `상대방 ${c.opponent_name} · ` : ''}접수 {fmtDate(c.created_at)}{c.due_at && !['delivered', 'rejected'].includes(c.status) ? ` · 납기 ${fmtDate(c.due_at)}` : ''}</p>
                   <span className="price price-sm" style={{ marginTop: 8 }}>{c.total ? won(c.total) : '개별 견적'}</span>
+                  {NEXT_STEP[c.status] && <p className={`case-next${c.status === 'pending_payment' ? ' is-todo' : ''}`}>{NEXT_STEP[c.status]} →</p>}
                   <div className="case-progress" aria-label="진행 정도"><span style={{ width: `${PROGRESS[c.status] ?? 0}%` }} /></div>
                 </Link>
               ))}

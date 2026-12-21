@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, ShieldCheck, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { useStaff } from '@/components/admin/AdminShell';
 import { AdminHead } from '@/components/admin/ui';
-import { SERVICES } from '@/data/services';
+import { ALL_SERVICES as SERVICES } from '@/data/services';
 import { api, fmtDate } from '@/lib/api';
 
 interface Report { counts: Record<string, number>; names: number; companies: number; suspects: string[]; blocking: string[]; ai_used: boolean; guessed?: boolean }

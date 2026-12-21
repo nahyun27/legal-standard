@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<'/services/[slug]'>
 export default async function ServiceDetail({ params }: PageProps<'/services/[slug]'>) {
   const s = getService((await params).slug);
   if (!s) notFound();
-  const nexts = (s.next ?? []).map((n) => ({ ...n, service: getService(n.slug)! }));
+  const nexts = (s.next ?? []).flatMap((n) => { const service = getService(n.slug); return service ? [{ ...n, service }] : []; });
   const twoWays = (s.tracks?.length ?? 0) > 1;
   const isTbd = s.price?.kind === 'tbd';
   const steps = [
