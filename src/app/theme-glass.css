@@ -454,3 +454,47 @@ input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus
 .card { background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; box-shadow: none; transition: box-shadow .2s, transform .2s, border-color .2s; }
 a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hover); transform: translateY(-2px); }
 .mini-tag { font-size: var(--fs-xs); font-weight: 600; }
+
+/* ============ UI 2단계: 접수 흐름 ============ */
+/* 로그인: 모바일에서 소개 패널 숨김(뒤쪽 규칙이 display 를 덮어써서 보이던 문제), PC 는 밝은 패널 */
+@media (max-width: 860px) { .auth-brand { display: none !important; } }
+.auth-brand { background: var(--gray-50); color: var(--ink); border-right: 1px solid var(--gray-100); }
+.auth-brand::before { display: none; }
+.auth-brand h2 { color: var(--ink); }
+.auth-brand ul { color: var(--gray-600); }
+.auth-brand li svg { color: var(--primary-600); }
+.auth-brand .trust-seal { background: #fff; border-color: var(--gray-200); }
+.auth-brand .trust-seal b { color: var(--ink); }
+.auth-brand .trust-seal small { color: var(--gray-500); }
+.auth-brand .eyebrow { color: var(--primary-600); }
+.auth-card { border: 1px solid var(--gray-200); box-shadow: none; border-radius: 20px; }
+
+/* 결제 총액: 영수증 */
+.receipt { background: var(--gray-50); border-radius: 16px; padding: 20px 20px 18px; margin-bottom: 20px; }
+.receipt-name { font-size: var(--fs-sm); color: var(--gray-600); font-weight: 600; margin-bottom: 10px; }
+.receipt dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: var(--fs-md); }
+.receipt dt { color: var(--gray-600); }
+.receipt dt small { display: block; font-size: var(--fs-cap); color: var(--gray-500); margin-top: 2px; }
+.receipt dd { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.receipt-total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--gray-200); margin-top: 10px; padding-top: 14px; }
+.receipt-total span { font-weight: 600; }
+.receipt-total b { font-size: var(--fs-xl); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* 확인 및 동의: 전체 동의를 크게, 항목은 접기 */
+.intake-agree { border: 1px solid var(--gray-200); border-radius: 16px; padding: 6px 18px 10px; }
+.intake-agree legend { font-size: var(--fs-body); font-weight: 700; }
+.intake-agree .consent-all { font-size: var(--fs-body); font-weight: 600; padding: 14px 0; }
+.intake-agree .consent-all input, .intake-agree .consent input { width: 22px; height: 22px; accent-color: var(--primary-600); }
+.intake-agree .consent-long { font-size: var(--fs-sm); color: var(--gray-700); align-items: flex-start; }
+.intake-agree .consent-long input { margin-top: 1px; }
+.intake-agree .consent em.req { color: var(--primary-600); }
+.consent-more { background: none; border: 0; color: var(--gray-500); font-size: var(--fs-sm); padding: 2px 0 8px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* 문진 글자 계층·칩 크기 */
+.q-field > label { font-size: var(--fs-lg); font-weight: 600; color: var(--ink); line-height: 1.45; }
+.q-hint { font-size: var(--fs-sm); color: var(--gray-500); }
+.opt-chip { min-height: 44px; }
+.q-line { font-size: var(--fs-md); }
+@media (max-width: 620px) {
+  .intake-layout .form-actions .btn { min-height: 52px; flex: 1; }
+}

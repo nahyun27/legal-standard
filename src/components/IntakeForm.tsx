@@ -93,6 +93,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   const [pagesNote, setPagesNote] = useState<string | null>(null);
   const [consents, setConsents] = useState<Consents>(NO_CONSENTS);
   const [agreeIn, setAgreeIn] = useState<Record<string, boolean>>({});
+  const [agreeOpen, setAgreeOpen] = useState(false);
   const agreeAll = INTAKE_AGREE.every((a) => agreeIn[a.key]);
   const [method, setMethod] = useState<PayMethod>('card');
   const [parentNo, setParentNo] = useState<string | null>(null);
@@ -485,17 +486,17 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
           ) : !quote ? (
             <div className="spinner" style={{ margin: '24px auto' }} />
           ) : (
-            <div className="table-wrap" style={{ marginBottom: 16 }}>
-              <table className="table">
-                <tbody>
-                  <tr><td>수임료 공급가액 ({quote.service_name})</td><td className="num">{won(quote.fee)}</td></tr>
-                  <tr><td>부가세</td><td className="num">{won(quote.vat)}</td></tr>
-                  {quote.costs.map((c) => (
-                    <tr key={c.label}><td>{c.label}<span className="sub" style={{ display: 'block' }}>{c.note}</span></td><td className="num">{won(c.amount)}</td></tr>
-                  ))}
-                  <tr className="total-row"><td><b>결제 총액</b></td><td className="num">{won(quote.total)}</td></tr>
-                </tbody>
-              </table>
+            // 영수증처럼: 항목 … 금액, 총액만 크게
+            <div className="receipt">
+              <p className="receipt-name">{quote.service_name}</p>
+              <dl>
+                <div><dt>수임료(공급가액)</dt><dd>{won(quote.fee)}</dd></div>
+                <div><dt>부가세</dt><dd>{won(quote.vat)}</dd></div>
+                {quote.costs.map((c) => (
+                  <div key={c.label}><dt>{c.label}<small>{c.note}</small></dt><dd>{won(c.amount)}</dd></div>
+                ))}
+              </dl>
+              <div className="receipt-total"><span>결제 총액</span><b>{won(quote.total)}</b></div>
             </div>
           )
         )}
@@ -516,7 +517,10 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
               <input type="checkbox" checked={agreeAll} onChange={(e) => setAgreeIn(Object.fromEntries(INTAKE_AGREE.map((a) => [a.key, e.target.checked])))} />
               <span>모두 확인했고 동의합니다</span>
             </label>
-            {INTAKE_AGREE.map((a) => (
+            <button type="button" className="consent-more" aria-expanded={agreeOpen} onClick={() => setAgreeOpen((v) => !v)}>
+              {agreeOpen ? '항목 접기' : `필수 항목 ${INTAKE_AGREE.length}개 보기`}
+            </button>
+            {(agreeOpen || !agreeAll) && INTAKE_AGREE.map((a) => (
               <label key={a.key} className="consent consent-long">
                 <input type="checkbox" checked={!!agreeIn[a.key]} onChange={(e) => setAgreeIn((cur) => ({ ...cur, [a.key]: e.target.checked }))} />
                 <span><em className="req">[필수]</em> {a.label}</span>
