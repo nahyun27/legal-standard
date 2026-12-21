@@ -95,6 +95,9 @@ STRUCTURED: list[tuple[str, str, re.Pattern]] = [
     ("account", "[계좌번호]", re.compile(r"(?<![\d-])\d{2,6}-\d{2,6}-\d{2,8}(?:-\d{1,3})?(?![\d-])")),
     ("case_no", "[사건번호]", re.compile(r"(?<!\d)(?:19|20)\d{2}\s?[가-힣]{1,4}\s?\d{2,7}(?!\d)")),
 ]
+# 생년월일: "생년월일 : 1980. 1. 1." 의 날짜, "1980. 1. 1.생" (사건 날짜는 남긴다)
+_DATE = r"(?:19|20)\d{2}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*[.일]?"
+BIRTH = re.compile(rf"(?<=생년월일)(\s*[:：]?\s*){_DATE}|(?<![\d]){_DATE}(?=\s*생(?:$|[^가-힣]|입|인|이|임|으로|의|으며))")
 # 차량번호는 주소(101동 1203호)를 먼저 지운 뒤에 찾는다. 번호판에 쓰는 글자만.
 PLATE = re.compile(r"(?<!\d)\d{2,3}\s?[가나다라마거너더러머버서어저고노도로모보소오조구누두루무부수우주아바사자배하허호]\s?\d{4}(?!\d)")
 
@@ -111,7 +114,7 @@ ADDRESS = re.compile(
 ROAD_ADDR = re.compile(rf"(?<![가-힣]){_ROAD}\s*\d+(?:-\d+)?(?:번길\s*\d+(?:-\d+)?)?{_NUM_TAIL}{_BUILDING}")
 UNIT = re.compile(r"(?<![\d가-힣])제?\s?\d{1,4}동\s?제?\s?\d{1,5}호")
 
-COMPANY_PRE = re.compile(r"(?:주식회사|유한회사|합자회사|합명회사|\(주\)|㈜|\(유\))\s?[가-힣A-Za-z0-9&]{2,20}?(?=$|[\s,.)]|의|은|는|이|가|을|를|에|과|와|로|으로|측)")
+COMPANY_PRE = re.compile(r"(?:주식회사|유한회사|합자회사|합명회사|법무법인|법률사무소|\(주\)|㈜|\(유\))\s?[가-힣A-Za-z0-9&]{2,20}?(?=$|[\s,.)]|의|은|는|이|가|을|를|에|과|와|로|으로|측)")
 COMPANY_POST = re.compile(r"(?<![가-힣A-Za-z0-9&])[가-힣A-Za-z0-9&]{2,20}(?<![는은이가를을의에도와과])\s?(?:주식회사|\(주\)|㈜)")
 
 ROLES = (
@@ -120,12 +123,25 @@ ROLES = (
     "피해자|가해자|피의자|피고인|증인|참고인|소외|망|배우자|남편|아내|처|부친|모친|아버지|어머니|아들|딸|사건본인|미성년자|"
     "담당자|직원|사장|팀장|과장|대리|부장|이사|실장"
 )
+# 뒤에 평범한 낱말도 자주 오는 역할어(친구 사이, 변호사 선임, 집주인 연락). 세 글자 이름 + 분명한 경계일 때만 이름으로 본다
+LOOSE_ROLES = (
+    "귀하|본인|의뢰인|목격자|보증인|연대보증인|예금주|수취인|세입자|집주인|건물주|작성자|신고인|진정인|피진정인|"
+    "대리인|법정대리인|소송대리인|변호사|담당변호사|법무사|친구|지인|동생|누나|언니|오빠"
+)
 NAME = r"[가-힣]{2,4}?"  # 짧은 쪽부터 — "이영희의"에서 조사를 이름으로 먹지 않게
 # 이름 뒤에 올 수 있는 것: 공백·문장부호·조사·호칭
 _AFTER = r"(?=$|[\s,.)\]（(:;·」』\"']|씨|님|은|는|이|가|을|를|의|에게|에|과|와|도|로|으로|께|측)"
 # 긴 역할어부터 맞춰야 "피고소인"이 "피고 + 소인"으로 잘리지 않는다
-_ROLES_LONG_FIRST = "|".join(sorted(ROLES.split("|"), key=len, reverse=True))
-ROLE_NAME = re.compile(rf"(?<![가-힣])(?:{_ROLES_LONG_FIRST})\s*(?:\d\s*)?[:：]?\s*({NAME}){_AFTER}")
+# 서면 머리에서는 "수 신 인 : 김 철 수"처럼 글자 사이를 띄우는 일이 많아 역할어·이름 모두 띄어 쓴 꼴도 받는다
+def _roles_re(roles: str) -> str:
+    return "|".join("[ \t]?".join(r) for r in sorted(roles.split("|"), key=len, reverse=True))
+
+
+_SPACED_NAME = r"[가-힣](?:[ \t][가-힣]){1,3}(?![ \t]?[가-힣])"
+_SPACED_NAME3 = r"[가-힣][ \t][가-힣][ \t][가-힣](?![ \t]?[가-힣])"
+_AFTER_STRICT = r"(?=$|[\s,.)\]（(:;·」』\"']|씨|님|(?:은|는|이|가|을|를|과|와|도|의|에게|이가|이는|이를)\s|으?로부터)"
+ROLE_NAME = re.compile(rf"(?<![가-힣])(?:{_roles_re(ROLES)})[ \t]*(?:\d\s*)?[:：]?\s*[(（]?\s*({NAME}{_AFTER}|{_SPACED_NAME})")
+ROLE_NAME_LOOSE = re.compile(rf"(?<![가-힣])(?:{_roles_re(LOOSE_ROLES)})[ \t]*[:：]?[ \t]*[(（]?[ \t]*([가-힣]{{3}}{_AFTER_STRICT}|{_SPACED_NAME3})")
 # "홍길동(800101-…)", "홍길동 씨"
 NAME_PAREN = re.compile(rf"(?<![가-힣])({NAME})\s*\((?:\[주민등록번호\]|\d{{6}}|[가-힣]*생)")
 NAME_SSI = re.compile(rf"(?<![가-힣])({NAME})\s?씨(?![가-힣])")
@@ -136,7 +152,9 @@ NOT_NAME = set(
     "청구 청구인 답변 의견 변경 확인 제출 사건 내용 일체 전부 일부 각자 공동 연대 모두 자신 당사자 다른 "
     "이에 대하여 대한 관한 사이의 상호 앞 귀하 귀중 날인 서명 인 이하 위 아래 동 동인 그 이 저 각 "
     "주식회사 유한회사 대표이사 대표 원고 피고 채권자 채무자 신청인 피신청인 고소인 피고소인 상대방 "
-    "피해자 피의자 피고인 증인 소인 고소 고발 부동산 계약 금원 금액 차용 대여 변제 이행 지급 반환 소송 재판 법원 검찰 경찰".split()
+    "피해자 피의자 피고인 증인 소인 고소 고발 부동산 계약 금원 금액 차용 대여 변제 이행 지급 반환 소송 재판 법원 검찰 경찰 "
+    "변호사 법무사 법무법인 법률사무소 담당 담당변호사 회사원 직업 연락처 전화 전화번호 휴대전화 생년월일 등록기준지 본적 "
+    "주민등록번호 사무소 소재지 무직 자영업 학생 주부 공무원 상호 명칭 기재 별지 목록 표시 성별 남 여 나이 만 귀하께서 께서".split()
 )
 SURNAMES = set(
     "김 이 박 최 정 강 조 윤 장 임 한 오 서 신 권 황 안 송 류 유 전 홍 고 문 양 손 배 백 허 남 심 노 하 곽 성 차 주 우 구 민 진 "
@@ -163,7 +181,7 @@ class Report:
                 "suspects": self.suspects, "blocking": self.blocking, "ai_used": self.ai_used}
 
 
-_ROLE_WORDS = set(ROLES.split("|"))
+_ROLE_WORDS = set(ROLES.split("|")) | set(LOOSE_ROLES.split("|"))
 
 
 def _is_name(token: str) -> bool:
@@ -207,12 +225,14 @@ def regex_pass(text: str) -> tuple[str, Report]:
     rep.add("address", n)
     text, n = PLATE.subn("[차량번호]", text)
     rep.add("plate", n)
+    text, n = BIRTH.subn(lambda m: (m.group(1) or "") + "[생년월일]", text)
+    rep.add("birth", n)
 
     # 회사명: 같은 회사는 같은 표시로
     companies: dict[str, str] = {}
 
     def _co(m: re.Match) -> str:
-        key = re.sub(r"\s|주식회사|유한회사|합자회사|합명회사|\(주\)|㈜|\(유\)", "", m.group(0))
+        key = re.sub(r"\s|주식회사|유한회사|합자회사|합명회사|법무법인|법률사무소|\(주\)|㈜|\(유\)", "", m.group(0))
         if key not in companies:
             companies[key] = f"[회사{len(companies) + 1}]"
         return companies[key]
@@ -223,17 +243,25 @@ def regex_pass(text: str) -> tuple[str, Report]:
 
     # 이름: 역할 표시가 붙은 이름을 먼저 모으고, 문서 전체에서 같은 이름을 모두 바꾼다
     found: list[str] = []
-    for pat in (ROLE_NAME, NAME_PAREN, NAME_SSI):
-        for m in pat.finditer(text):
-            tok = m.group(1)
-            if _is_name(tok) and tok not in found:
+    for pat in (ROLE_NAME, ROLE_NAME_LOOSE, NAME_PAREN, NAME_SSI):
+        pos = 0
+        while (m := pat.search(text, pos)):
+            tok = re.sub(r"[ \t]", "", m.group(1))
+            # 느슨한 역할어 뒤 "소유의", "사이가"처럼 조사로 끝나는 낱말은 이름이 아니다
+            loose_bad = pat is ROLE_NAME_LOOSE and (tok[-1] in "의을를에도로와과가" or tok[:2] in NOT_NAME)
+            if _is_name(tok) and not loose_bad and tok not in found:
                 found.append(tok)
+                pos = m.end()
+            else:
+                # "고소인 성명: 이영희" — 이름 자리에 다른 역할어가 잡혔으면 그 자리부터 다시 찾는다
+                pos = m.start(1) if m.start(1) > m.start() else m.start() + 1
     # 긴 이름부터 바꿔야 "김철수"가 "김철"보다 먼저 처리된다
     # 이미 글에 있는 가명(예: AI 결과를 다시 검사할 때)은 건너뛴다
     free = [f"[{p}]" for p in PSEUDO if f"[{p}]" not in text] + [f"[인물{i}]" for i in range(1, 100) if f"[인물{i}]" not in text]
     mapping = {name: free[i] for i, name in enumerate(found)}
     for name in sorted(mapping, key=len, reverse=True):
-        text = re.sub(rf"(?<![가-힣]){re.escape(name)}", mapping[name], text)
+        spaced = "[ \t]?".join(map(re.escape, name))  # "김철수"와 "김 철 수"를 함께
+        text = re.sub(rf"(?<![가-힣]){spaced}", mapping[name], text)
     rep.names = len(mapping)
 
     check(text, rep)

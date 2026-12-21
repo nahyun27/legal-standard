@@ -198,6 +198,30 @@ async def upload_pending(request: Request, files: list[UploadFile] = File(defaul
     return {"results": results}
 
 
+@router.post("/redo-pending")
+def redo_pending(request: Request, staff: User = Depends(get_editor), db: Session = Depends(get_db)) -> dict:
+    """검토 대기 건에 개인정보 지우기(정규식)를 다시 돌린다 — 규칙을 고친 뒤 이미 올린 서면에도 적용하려고.
+    이미 지운 자리표시([갑]·[주소] 등)는 그대로 두고, 놓쳤던 것만 더 지운다. 승인된 건은 건드리지 않는다."""
+    rows = db.scalars(select(DraftExemplar).where(DraftExemplar.deidentified_checked_by.is_(None))).all()
+    changed = 0
+    for e in rows:
+        out, rep = deidentify.regex_pass(e.content)
+        if out == e.content:
+            continue
+        d = rep.as_dict()
+        old = e.deid_report or {}
+        d["ai_used"] = bool(old.get("ai_used"))
+        d["guessed"] = bool(old.get("guessed"))
+        if e.service_slug == "unclassified" and (slug := deidentify.guess_slug(out)):
+            e.service_slug, d["guessed"] = slug, True
+        e.content, e.deid_report = out, d
+        changed += 1
+    record(db, "exemplar.redo", actor_id=staff.id, target_type="exemplar", target_id=None,
+           detail={"pending": len(rows), "changed": changed}, request=request)
+    db.commit()
+    return {"pending": len(rows), "changed": changed}
+
+
 @router.post("/ai-pass")
 def ai_pass(payload: AiPassIn, _: User = Depends(get_editor)) -> dict:
     """1차 결과의 한 조각을 AI 로 2차 비식별화. 정규식을 다시 거친 글만 받는다(원본이 모델로 가지 않게)."""

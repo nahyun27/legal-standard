@@ -173,3 +173,33 @@ def test_upload_strips_nul_and_one_bad_file_does_not_sink_batch(client, db, monk
     assert r.status_code == 200, r.text
     assert [x["ok"] for x in r.json()["results"]] == [True, False, True]
     assert all("\x00" not in e.content for e in db.query(DraftExemplar).all())
+
+
+LETTER = """내 용 증 명
+수 신 인 : 김 철 수
+발 신 인 : 홍 길 동
+1. 귀하(김철수)는 본인에게 금 30,000,000원을 빌렸습니다. 김철수님은 갚지 않았습니다.
+고소인 성명: 이영희 / 생년월일 : 1990. 2. 3.
+목격자 최지훈이 있습니다. 소송대리인 변호사 윤승진, 법무법인 한결
+친구 사이라도 돈 문제는 분명해야 합니다. 변호사 선임 비용, 본인 소유의 부동산, 집주인 연락 두절."""
+
+
+def test_regex_catches_spaced_and_labelled_names_without_eating_words():
+    out, _ = deidentify.regex_pass(LETTER)
+    for leaked in ("김철수", "김 철 수", "홍 길 동", "이영희", "1990. 2. 3.", "최지훈", "윤승진", "한결"):
+        assert leaked not in out, leaked
+    for kept in ("내 용 증 명", "친구 사이라도", "변호사 선임", "본인 소유의", "집주인 연락", "30,000,000원"):
+        assert kept in out, kept
+
+
+def test_redo_pending_applies_new_rules_only_to_pending(client, db):
+    make_user(client, db, "변호사", lawyer=True)
+    old = "지급명령 신청서\n" + LETTER  # 예전 규칙으로 지운 본에 이름이 남아 있다고 가정
+    p = DraftExemplar(service_slug="unclassified", title="t", content=old, deid_report={}, active=True)
+    a = DraftExemplar(service_slug="payment-order", title="t2", content=old, deid_report={}, active=True, deidentified_checked_by=1)
+    db.add_all([p, a]); db.commit()
+    r = client.post("/api/v1/admin/exemplars/redo-pending")
+    assert r.status_code == 200 and r.json() == {"pending": 1, "changed": 1}
+    db.refresh(p); db.refresh(a)
+    assert "이영희" not in p.content and p.service_slug == "payment-order"
+    assert a.content == old  # 승인된 건은 그대로

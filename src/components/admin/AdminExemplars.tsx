@@ -46,6 +46,15 @@ export default function AdminExemplars() {
   const [st, setSt] = useState<Status | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
   const [tab, setTab] = useState<'pending' | 'done'>('pending');
+  const [redoing, setRedoing] = useState(false);
+  async function redo() {
+    setRedoing(true); setError(null);
+    try {
+      const r = await api<{ pending: number; changed: number }>('/admin/exemplars/redo-pending', { method: 'POST' });
+      setMsg(r.changed ? `대기 ${r.pending}건 중 ${r.changed}건에서 놓쳤던 개인정보를 더 지웠습니다. 열어서 확인해 주세요.` : '더 지울 것을 찾지 못했습니다. 열어서 직접 확인해 주세요.');
+      load();
+    } catch (e) { setError((e as Error).message); } finally { setRedoing(false); }
+  }
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState<Item | null>(null);
@@ -117,6 +126,14 @@ export default function AdminExemplars() {
             ? '올려 둔 서면입니다. 열어서 개인정보가 남지 않았는지 확인하고 승인하면 AI 초안에 참고됩니다. 승인 전에는 쓰이지 않습니다.'
             : `같은 상품의 사용 중인 예시 중 최신 ${st?.max_exemplars ?? 3}건을 AI 초안에 참고합니다.`}
         </p>
+        {tab === 'pending' && canEdit && pending.length > 0 && (
+          <div className="action-row" style={{ marginTop: 8 }}>
+            <button className="btn btn-ghost" disabled={redoing} onClick={redo}>
+              <ShieldCheck size={15} /> {redoing ? '다시 지우는 중…' : `대기 ${pending.length}건 개인정보 다시 지우기`}
+            </button>
+            <span className="sub">지우는 규칙이 나아졌을 때 이미 올린 서면에도 적용합니다. 승인한 서면은 건드리지 않습니다.</span>
+          </div>
+        )}
         {!items ? <div className="spinner" /> : shown.length === 0 ? <p className="sub" style={{ marginTop: 12 }}>없습니다.</p> : (
           <table className="table admin-table" style={{ marginTop: 12 }}>
             <thead><tr><th>상품</th><th>제목</th><th>분량</th><th>{tab === 'pending' ? '올림' : '확인'}</th>{tab === 'done' && <th>사용</th>}<th /></tr></thead>
