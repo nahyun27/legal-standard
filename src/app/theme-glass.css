@@ -547,6 +547,38 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .admin .table tbody tr:hover td { background: var(--gray-50); }
 .admin .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .admin .filters select, .admin .filters input { border-color: var(--gray-200); border-radius: 8px; min-height: 36px; font-size: var(--fs-sm); }
+/* 표가 화면보다 넓으면(모바일) 카드 안에서 가로로 밀어 본다 */
+.admin-card:has(table), .admin .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+/* 모바일 관리자: 위에 한 줄(로고 · 이름 · 사이트 · 로그아웃), 그 아래 가로로 미는 메뉴 탭. 화면을 내려도 위에 붙어 있다 */
+@media (max-width: 900px) {
+  .admin { align-content: start; }
+  .admin-side {
+    align-content: start;
+    position: sticky; top: 0; z-index: 30; height: auto;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand me" "nav nav";
+    align-items: center; gap: 8px 12px; padding: 10px 16px 0;
+    border-right: 0; border-bottom: 1px solid var(--gray-200);
+    background: rgba(255, 255, 255, .94); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  }
+  .admin-brand { grid-area: brand; padding: 0; font-size: var(--fs-md); min-width: 0; }
+  .admin-side nav {
+    grid-area: nav; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -16px; padding: 0 16px 10px; scroll-padding-inline: 16px;
+  }
+  .admin-side nav::-webkit-scrollbar { display: none; }
+  .admin-side nav a { flex: none; white-space: nowrap; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: var(--fs-sm); }
+  .admin-side nav a svg { width: 15px; height: 15px; }
+  .admin-me { grid-area: me; margin: 0; padding: 0; border: 0; display: flex; align-items: center; gap: 12px; }
+  .admin-me b { font-size: var(--fs-sm); white-space: nowrap; }
+  .admin-me small { display: none; }
+  .admin-me-actions { margin: 0; gap: 4px; }
+  .admin-me-actions a, .admin-me-actions button { width: 34px; height: 34px; justify-content: center; border-radius: 8px; }
+  .admin-me-actions a:hover, .admin-me-actions button:hover { background: var(--gray-50); }
+  .admin-me-actions svg { width: 17px; height: 17px; }
+  .admin-me-actions .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .admin-main { padding: 18px 16px 48px; }
+  .admin-head { flex-wrap: wrap; }
+}
 
 /* ============ 이용 후기 ============ */
 .review-rail { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 28px max(22px, calc((100vw - var(--container)) / 2 + 22px)) 12px; scrollbar-width: none; }

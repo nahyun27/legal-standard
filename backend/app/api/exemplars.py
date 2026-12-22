@@ -214,7 +214,7 @@ def redo_pending(request: Request, staff: User = Depends(get_editor), db: Sessio
         old = e.deid_report or {}
         d["ai_used"] = bool(old.get("ai_used"))
         d["guessed"] = bool(old.get("guessed"))
-        d.update({k: old[k] for k in ("ai_state", "ai_started", "ai_error", "ai_warnings") if k in old})
+        d.update({k: old[k] for k in ("ai_state", "ai_started", "ai_error", "ai_warnings", "ai_v") if k in old})
         if e.service_slug == "unclassified" and (slug := deidentify.guess_slug(out)):
             e.service_slug, d["guessed"] = slug, True
         e.content, e.deid_report = out, d
@@ -291,7 +291,7 @@ def run_ai_pending(bind: Engine | Connection) -> None:
                 rep = deidentify.check(out).as_dict()
                 old = e.deid_report or {}
                 e.content = out
-                e.deid_report = {**rep, "guessed": bool(old.get("guessed")), "ai_used": True, "ai_warnings": warns[:20]}
+                e.deid_report = {**rep, "guessed": bool(old.get("guessed")), "ai_used": True, "ai_v": deidentify.AI_VERSION, "ai_warnings": warns[:20]}
                 fails = 0
             elif out is not None:
                 _rep(e, ai_state=None, ai_started=None)  # 그사이 사람이 고쳤으면 덮어쓰지 않는다
@@ -311,9 +311,14 @@ def _ai_status(db: Session) -> dict:
     rows = db.scalars(select(DraftExemplar).where(DraftExemplar.deidentified_checked_by.is_(None))).all()
     reps = [r.deid_report or {} for r in rows]
     return {"ai_enabled": settings.drafting_enabled, "pending": len(rows),
-            "done": sum(1 for r in reps if r.get("ai_used")),
+            "done": sum(1 for r in reps if _ai_current(r)),
             "waiting": sum(1 for r in reps if r.get("ai_state") in ("queued", "running")),
-            "failed": sum(1 for r in reps if r.get("ai_error") and not r.get("ai_used"))}
+            "failed": sum(1 for r in reps if r.get("ai_error") and not _ai_current(r))}
+
+
+def _ai_current(r: dict) -> bool:
+    """지금 판의 AI 지시문으로 확인을 마쳤는가(예전 판으로 확인한 건은 '한 번에 확인'이 다시 돌린다)."""
+    return bool(r.get("ai_used")) and (r.get("ai_v") or 1) >= deidentify.AI_VERSION
 
 
 @router.get("/ai-pending")
@@ -329,13 +334,27 @@ def ai_pending_start(request: Request, background: BackgroundTasks, staff: User 
     queued = 0
     for e in db.scalars(select(DraftExemplar).where(DraftExemplar.deidentified_checked_by.is_(None))).all():
         r = e.deid_report or {}
-        if r.get("ai_used") or r.get("ai_state") == "running":
+        if _ai_current(r) or r.get("ai_state") == "running":
             continue
         _rep(e, ai_state="queued", ai_error=None)
         queued += 1
     record(db, "exemplar.ai_batch", actor_id=staff.id, target_type="exemplar", target_id=None, detail={"queued": queued}, request=request)
     db.commit()
     background.add_task(run_ai_pending, db.get_bind())
+    return _ai_status(db)
+
+
+@router.post("/ai-pending/stop")
+def ai_pending_stop(request: Request, staff: User = Depends(get_editor), db: Session = Depends(get_db)) -> dict:
+    """차례를 기다리는 건을 모두 빼서 멈춘다. 지금 AI 에 가 있는 한 건은 끝나면 결과가 저장된다.
+    서버가 재시작돼 일이 끊긴 뒤 '확인 중'으로 남은 표시를 지우는 데도 쓴다."""
+    stopped = 0
+    for e in db.scalars(select(DraftExemplar).where(DraftExemplar.deidentified_checked_by.is_(None))).all():
+        if (e.deid_report or {}).get("ai_state") in ("queued", "running"):
+            _rep(e, ai_state=None, ai_started=None)
+            stopped += 1
+    record(db, "exemplar.ai_batch_stop", actor_id=staff.id, target_type="exemplar", target_id=None, detail={"stopped": stopped}, request=request)
+    db.commit()
     return _ai_status(db)
 
 
@@ -399,7 +418,10 @@ def update_exemplar(exemplar_id: int, payload: ExemplarPatch, request: Request, 
         raise HTTPException(status.HTTP_404_NOT_FOUND)
     changed = []
     approved = e.deidentified_checked_by is not None
-    ai_used = payload.ai_used if payload.ai_used is not None else bool((e.deid_report or {}).get("ai_used"))
+    old_rep = e.deid_report or {}
+    ai_used = payload.ai_used if payload.ai_used is not None else bool(old_rep.get("ai_used"))
+    # 이번 편집에서 처음 AI 를 거쳤으면 지금 판 지시문이다. 원래 AI 확인 건이면 예전 판 표시를 그대로 둔다
+    ai_v = old_rep.get("ai_v") if old_rep.get("ai_used") else (deidentify.AI_VERSION if ai_used else None)
     if payload.content is not None:
         content = deidentify.normalize(payload.content)
         if approved or payload.approve:
@@ -407,6 +429,8 @@ def update_exemplar(exemplar_id: int, payload: ExemplarPatch, request: Request, 
         else:
             rep = deidentify.check(content).as_dict()  # 검토 대기 중 임시 저장은 막지 않는다
         rep["ai_used"] = ai_used
+        if ai_v:
+            rep["ai_v"] = ai_v
         e.content, e.deid_report = content, rep
         if approved:
             # 쓰이는 예시의 본문을 고친 사람이 다시 확인한 것으로 본다
@@ -416,6 +440,8 @@ def update_exemplar(exemplar_id: int, payload: ExemplarPatch, request: Request, 
         if payload.content is None:
             rep = _blocked(e.content)
             rep["ai_used"] = ai_used
+            if ai_v:
+                rep["ai_v"] = ai_v
             e.deid_report = rep
         if e.service_slug == "unclassified" and not payload.service_slug:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="상품을 골라 주세요.")

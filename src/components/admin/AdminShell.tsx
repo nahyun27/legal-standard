@@ -46,6 +46,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [staff, setStaff] = useState<Staff | null | 'denied'>(null);
   // 로그아웃으로 user 가 비는 순간 아래 "비로그인이면 /login" 이 먼저 돌아 홈 대신 로그인 화면으로 가는 것을 막는다
   const leaving = useRef(false);
+  // 모바일에서 메뉴가 가로로 밀릴 때 지금 화면의 탭이 보이게
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current?.querySelector<HTMLElement>('a.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [pathname, staff]);
 
   const load = useCallback(() => {
     api<Staff>('/admin/me').then(setStaff).catch(() => setStaff('denied'));
@@ -80,7 +85,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <div className="admin">
           <aside className="admin-side">
             <Link href="/admin" className="admin-brand"><span className="dot" aria-hidden="true" />{FIRM.brand}<small>관리자</small></Link>
-            <nav>
+            <nav ref={navRef}>
               {NAV.filter((n) => !n.adminOnly || staff.is_admin).map(({ href, label, icon: Icon, exact }) => {
                 const active = exact ? pathname === href : pathname.startsWith(href);
                 return (
@@ -93,8 +98,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             <div className="admin-me">
               <b>{staff.name}</b><small>{roles}{staff.mfa_enabled ? ' · 2단계 인증' : ''}</small>
               <div className="admin-me-actions">
-                <Link href="/" target="_blank"><ExternalLink size={14} /> 사이트</Link>
-                <button onClick={signOut}><LogOut size={14} /> 로그아웃</button>
+                <Link href="/" target="_blank" title="사이트 보기"><ExternalLink size={14} /> <span className="lbl">사이트</span></Link>
+                <button onClick={signOut} title="로그아웃"><LogOut size={14} /> <span className="lbl">로그아웃</span></button>
               </div>
             </div>
           </aside>

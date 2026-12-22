@@ -63,6 +63,11 @@ export default function AdminExemplars() {
     try { setBatch(await api<AiBatch>('/admin/exemplars/ai-pending', { method: 'POST' })); setMsg('AI 확인을 시작했습니다. 창을 닫아도 서버에서 계속 진행됩니다.'); }
     catch (e) { setError((e as Error).message); }
   }
+  async function stopBatch() {
+    setError(null);
+    try { setBatch(await api<AiBatch>('/admin/exemplars/ai-pending/stop', { method: 'POST' })); setMsg('AI 확인을 멈췄습니다. 지금 처리 중이던 한 건은 끝나면 저장됩니다. 다시 누르면 남은 것부터 이어서 합니다.'); load(); }
+    catch (e) { setError((e as Error).message); }
+  }
   async function redo() {
     setRedoing(true); setError(null);
     try {
@@ -159,6 +164,7 @@ export default function AdminExemplars() {
                     : batch.done >= batch.pending ? `대기 ${batch.pending}건 모두 AI 확인함`
                     : batch.done > 0 ? `남은 ${batch.pending - batch.done}건 AI로 이어서 확인` : `대기 ${batch.pending}건 AI로 한 번에 확인`}
                 </button>
+                {batch.waiting > 0 && <button className="btn btn-ghost" onClick={stopBatch}>멈추기</button>}
                 <span className="sub">이름·가게 이름처럼 규칙으로 못 찾은 것을 AI가 한 번 더 지웁니다. 서면 하나에 수십 초쯤 걸리고, 창을 닫아도 계속됩니다.</span>
               </div>
               {(batch.waiting > 0 || batch.done > 0) && (

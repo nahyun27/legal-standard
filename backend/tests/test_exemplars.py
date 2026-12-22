@@ -95,6 +95,18 @@ def test_ai_pass_requires_ai_and_keeps_regex_result_on_bad_output(client, db, mo
     assert "홍길동" not in r.json()["text"]
 
 
+def test_ai_pass_accepts_spacing_fixes_but_not_dropped_text(monkeypatch):
+    from app.drafting import llm
+    src = "청 구 취 지\n원고는피고에게 금 5,000,000원을 지급하라는\n판결을 구합니다. " * 10
+    fixed = "청구취지\n원고는 피고에게 금 5,000,000원을 지급하라는 판결을 구합니다. " * 10
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: (fixed, {}))
+    out, warns = deidentify.ai_pass(src, [])
+    assert out == fixed.strip() and not warns  # 띄어쓰기·줄바꿈만 바뀐 결과는 받아들인다
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: (fixed[: len(fixed) // 2], {}))
+    out, warns = deidentify.ai_pass(src, [])
+    assert out == src and warns  # 절반이 빠진 결과는 버리고 1차 결과를 둔다
+
+
 @pytest.mark.parametrize("chunk", [3000, 5000])
 def test_split_chunks_respects_size(chunk):
     text = "\n".join(["가" * 900] * 20)
@@ -212,16 +224,18 @@ def test_ai_batch_runs_pending_in_background(client, db, monkeypatch):
     monkeypatch.setattr(settings, "LLM_PROVIDER", "fake")
     monkeypatch.setattr(deidentify, "ai_pass", lambda chunk, known: (chunk.replace("최지훈", "[병]"), []))
     p = DraftExemplar(service_slug="payment-order", title="p", content="지급명령 " + "최지훈은 현장에 있었습니다. " * 10, deid_report={}, active=True)
-    q = DraftExemplar(service_slug="payment-order", title="q", content="이미 확인함 " * 10, deid_report={"ai_used": True}, active=True)
+    q = DraftExemplar(service_slug="payment-order", title="q", content="이미 확인함 최지훈 " * 10, deid_report={"ai_used": True, "ai_v": deidentify.AI_VERSION}, active=True)
+    o = DraftExemplar(service_slug="payment-order", title="o", content="예전 판으로 확인함 최지훈 " * 10, deid_report={"ai_used": True}, active=True)
     a = DraftExemplar(service_slug="payment-order", title="a", content="승인됨 최지훈 " * 10, deid_report={}, active=True, deidentified_checked_by=1)
-    db.add_all([p, q, a]); db.commit()
+    db.add_all([p, q, o, a]); db.commit()
     r = client.post("/api/v1/admin/exemplars/ai-pending")  # TestClient 는 응답 뒤 백그라운드 작업까지 끝낸다
     assert r.status_code == 200
     db.expire_all()
     assert "최지훈" not in p.content and p.deid_report["ai_used"] is True and "ai_state" not in p.deid_report
-    assert q.content == "이미 확인함 " * 10 and "최지훈" in a.content
+    assert q.content == "이미 확인함 최지훈 " * 10 and "최지훈" in a.content  # 지금 판으로 확인한 건·승인 건은 건드리지 않는다
+    assert "최지훈" not in o.content and o.deid_report["ai_v"] == deidentify.AI_VERSION  # 예전 판으로 확인한 건은 다시 돈다
     st = client.get("/api/v1/admin/exemplars/ai-pending").json()
-    assert st["pending"] == 2 and st["done"] == 2 and st["waiting"] == 0 and st["failed"] == 0
+    assert st["pending"] == 3 and st["done"] == 3 and st["waiting"] == 0 and st["failed"] == 0
 
     # 연달아 실패하면 멈추고 실패로 표시한다
     def boom(chunk, known):
@@ -232,6 +246,16 @@ def test_ai_batch_runs_pending_in_background(client, db, monkeypatch):
     client.post("/api/v1/admin/exemplars/ai-pending")
     st = client.get("/api/v1/admin/exemplars/ai-pending").json()
     assert st["waiting"] == 0 and st["failed"] == 5
+
+
+def test_ai_batch_stop_clears_waiting(client, db):
+    make_user(client, db, "변호사", lawyer=True)
+    db.add_all([DraftExemplar(service_slug="payment-order", title=f"w{i}", content="본문 " * 30, deid_report={"ai_state": s}, active=True)
+                for i, s in enumerate(["queued", "queued", "running"])])
+    db.commit()
+    assert client.get("/api/v1/admin/exemplars/ai-pending").json()["waiting"] == 3
+    st = client.post("/api/v1/admin/exemplars/ai-pending/stop").json()
+    assert st["waiting"] == 0
 
 
 def test_regex_removes_english_names():
