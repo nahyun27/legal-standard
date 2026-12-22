@@ -21,10 +21,14 @@ SAMPLE = """원고 홍길동 (800101-1234567)
 
 def test_regex_pass_removes_identifiers_and_keeps_substance():
     out, rep = deidentify.regex_pass(SAMPLE)
-    for leaked in ("홍길동", "김철수", "이영희", "한빛상사", "800101", "010-1234", "hong@", "123-45-678901", "테헤란로", "정자일로", "2023가소12345", "12가 3456", "1203호"):
+    # 1차 규칙은 최소한만: 형식이 분명한 번호·주소·생년월일, 당사자 역할어 뒤 이름
+    for leaked in ("홍길동", "김철수", "800101", "010-1234", "hong@", "123-45-678901", "테헤란로", "정자일로", "2023가소12345", "1203호"):
         assert leaked not in out, leaked
     # 같은 사람은 같은 가명
     assert out.count("[갑]") == 2 and out.count("[을]") == 2
+    # 역할어 없는 이름·회사·차량번호는 AI 확인에 맡긴다(규칙으로 짐작하면 오탐이 많았다)
+    for left in ("이영희", "한빛상사", "12가 3456"):
+        assert left in out, left
     # 내용(날짜·금액·기관·판례·일반 문장)은 남는다
     for kept in ("2023. 3. 2.", "30,000,000원", "국민은행", "서울중앙지방법원", "2018다12345", "다시 연락드리기로", "5회", "100만원", "대표이사"):
         assert kept in out, kept
@@ -107,24 +111,14 @@ def test_ai_pass_accepts_spacing_fixes_but_not_dropped_text(monkeypatch):
     assert out == src and warns  # 절반이 빠진 결과는 버리고 1차 결과를 둔다
 
 
-def test_ai_pass_moves_false_positive_flags_to_warnings(monkeypatch):
+def test_ai_pass_fixes_false_positive_placeholders_without_notes(monkeypatch):
     from app.drafting import llm
-    src = "원고 [갑]은 피고에게 [을] 계약에 따라 금 5,000,000원을 지급할 것을 청구합니다. " * 5
-    reply = src + '\n<확인 필요>\n- [을]: "피고에게 [을] 계약에 따라" — 계약 종류를 가리키는 말로 보임\n</확인 필요>'
-    monkeypatch.setattr(llm, "generate", lambda *a, **k: (reply, {}))
+    src = "원고 [갑]은 피고 회사의 대주[을] 되기도 하였습니다.\n그 후 원고는\n피고에게 금 5,000,000원을 지급할 것을 청구합니다. " * 5
+    fixed = "원고 [갑]은 피고 회사의 대주주가 되기도 하였습니다. 그 후 원고는 피고에게 금 5,000,000원을 지급할 것을 청구합니다. " * 5
+    # 자리표시 [을]이 사라져도(잘못 가린 곳을 바로잡음) 받아들이고, 예전 판처럼 붙은 알림은 떼어 버린다
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: (fixed + '\n<확인 필요>\n- [을]: "대주[을]" — 낱말 일부\n</확인 필요>', {}))
     out, warns = deidentify.ai_pass(src, ["[갑]", "[을]"])
-    assert "확인 필요" not in out and out == src.strip()
-    assert len(warns) == 1 and "가려졌을 수 있음" in warns[0] and "계약 종류" in warns[0]
-
-
-def test_broken_glyphs_removed_and_ai_may_drop_junk(monkeypatch):
-    from app.drafting import llm
-    assert deidentify.normalize("청구\ufffd취지\ue0a1 입니다") == "청구취지 입니다"
-    src = "%ㅃ@#&^% 원고는 피고에게 금 5,000,000원을 지급하라. ①항 참조 ※주의\n- 3 -\n" * 10
-    clean = "원고는 피고에게 금 5,000,000원을 지급하라. ①항 참조 ※주의\n" * 10
-    monkeypatch.setattr(llm, "generate", lambda *a, **k: (clean, {}))
-    out, warns = deidentify.ai_pass(src, [])
-    assert out == clean.strip() and not warns  # 기호·쪽 번호만 빠진 결과는 받아들인다
+    assert out == fixed.strip() and "대주주가" in out and "확인 필요" not in out and warns == []
 
 
 @pytest.mark.parametrize("chunk", [3000, 5000])
@@ -216,12 +210,15 @@ LETTER = """내 용 증 명
 친구 사이라도 돈 문제는 분명해야 합니다. 변호사 선임 비용, 본인 소유의 부동산, 집주인 연락 두절."""
 
 
-def test_regex_catches_spaced_and_labelled_names_without_eating_words():
-    out, _ = deidentify.regex_pass(LETTER)
-    for leaked in ("김철수", "김 철 수", "홍 길 동", "이영희", "1990. 2. 3.", "최지훈", "윤승진", "한결"):
+def test_regex_is_minimal_and_does_not_eat_words():
+    out, rep = deidentify.regex_pass(LETTER)
+    for leaked in ("이영희", "1990. 2. 3."):
         assert leaked not in out, leaked
     for kept in ("내 용 증 명", "친구 사이라도", "변호사 선임", "본인 소유의", "집주인 연락", "30,000,000원"):
         assert kept in out, kept
+    assert rep.suspects == []  # 이름 후보 경고는 없앴다(거의 다 틀렸다)
+    out, _ = deidentify.regex_pass("원고 주장은 이유 없다. 피고 측은 부인한다. 피고 회사는 원고 대리인에게 연락했다. 원고 이지은은 출석했다.")
+    assert out == "원고 주장은 이유 없다. 피고 측은 부인한다. 피고 회사는 원고 대리인에게 연락했다. 원고 [갑]은 출석했다."
 
 
 def test_redo_pending_applies_new_rules_only_to_pending(client, db):
@@ -278,17 +275,6 @@ def test_ai_batch_stop_clears_waiting(client, db):
     assert st["waiting"] == 0
 
 
-def test_regex_removes_english_names():
-    t = ("원고 John Smith\n피고 HONG GILDONG\n피고 홍길동(Hong Gil-dong)은 돈을 빌렸습니다. HONG GIL-DONG 명의 계좌.\n"
-         "참고인 Ms. Emily Park은 진술하였습니다. Michael Brown 씨가 연락했습니다. Michael Brown은 왔습니다.\n"
-         "피고는 Apple 제품을 샀고 KB국민은행, PDF 파일을 언급했습니다.")
-    out, rep = deidentify.regex_pass(t)
-    for leaked in ("John Smith", "HONG GILDONG", "Hong Gil-dong", "HONG GIL-DONG", "Emily Park", "Michael Brown", "홍길동"):
-        assert leaked not in out, leaked
-    for kept in ("Apple", "KB국민은행", "PDF"):
-        assert kept in out, kept
-
-
 def test_regex_catches_layout_from_real_pdf():
     # 실서버 검토 화면에서 남아 있던 형태(2026-12-21)
     t = ("배상명령 신청서\n피 고 인 1. 김철수(Park Daniel Kim)2. 박영희\n신 청 인한 소 라\n"
@@ -296,8 +282,7 @@ def test_regex_catches_layout_from_real_pdf():
          "[병]([주민등록번호]) 서울 서초구 테헤란로 2, 105 호\n피고인 정민호은 서지훈에게 말하였다. 조사관은 이유에 대해 하였다. 임대차는 끝났다.\n"
          "Daniel은 거부하였다. 법률 제12345호, [주소](이하 '이 사건 부동산')")
     out, rep = deidentify.regex_pass(t)
-    for leaked in ("Park Daniel Kim", "Daniel", "박영희", "한 소 라", "12 동", "304 호", "역삼동", "가나다아파트", "105 호", "정민호"):
+    for leaked in ("12 동", "304 호", "역삼동", "가나다아파트", "105 호", "정민호", "010-1234-5678"):
         assert leaked not in out, leaked
-    for kept in ("법률 제12345호", "(이하 '이 사건 부동산')", "조사관", "임대차"):
+    for kept in ("법률 제12345호", "(이하 '이 사건 부동산')", "조사관", "임대차", "이유에 대해"):
         assert kept in out, kept
-    assert rep.suspects == ["서지훈"]

@@ -133,8 +133,10 @@ export default function AdminExemplars() {
       )}
 
       {open && (
-        <ReviewCard key={open.id} item={open} canEdit={canEdit} st={st} onClose={() => setOpen(null)} onError={setError}
-          onSaved={(approved) => afterReview(approved ? open.id : null)} />
+        <div className="ex-modal" role="dialog" aria-modal="true" aria-label="예시 서면 검토">
+          <ReviewCard key={open.id} item={open} canEdit={canEdit} st={st} onClose={() => { setOpen(null); setError(null); }} onError={setError}
+            error={error} onSaved={(approved) => afterReview(approved ? open.id : null)} />
+        </div>
       )}
 
       <section className="admin-card">
@@ -346,9 +348,15 @@ function UploadCard({ onDone, onError }: { onDone: (msg: string) => void; onErro
 }
 
 /** 검토: 본문 확인·수정, (선택) AI 2차, 확인 체크 후 승인 */
-function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
-  item: Item; canEdit: boolean; st: Status | null; onClose: () => void; onSaved: (approved: boolean) => void; onError: (e: string | null) => void;
+function ReviewCard({ item, canEdit, st, onClose, onSaved, onError, error }: {
+  item: Item; canEdit: boolean; st: Status | null; onClose: () => void; onSaved: (approved: boolean) => void; onError: (e: string | null) => void; error: string | null;
 }) {
+  // 모달이 열려 있는 동안 뒤 화면이 같이 스크롤되지 않게
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
   const [text, setText] = useState(item.content ?? '');
   const [slug, setSlug] = useState(item.service_slug);
   const [title, setTitle] = useState(showTitle(item.title));
@@ -363,7 +371,6 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
   const editor = useRef<HTMLTextAreaElement>(null);
   const [masked, setMasked] = useState<string | null>(null);
   // 경고 목록 중 아직 본문에 남아 있는 것만
-  const suspects = (rep?.suspects ?? []).filter((w) => text.includes(w));
   /** 본문 전체에서 같은 글자(띄어 쓴 꼴 포함)를 아직 안 쓴 자리표시로 바꾼다 */
   function maskAll(word: string) {
     const w = word.trim();
@@ -398,16 +405,23 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
         cur = cur ? `${cur}\n${para}` : para;
       }
       if (cur) chunks.push(cur);
-      const out: string[] = [];
-      const warns: string[] = [];
-      for (let i = 0; i < chunks.length; i++) {
-        setAiProgress(`${i + 1} / ${chunks.length}`);
-        const known = Array.from(new Set((out.join('\n') + text).match(/\[[^\]\n]{1,12}\]/g) ?? []));
-        const r = await api<{ text: string; warnings: string[] }>('/admin/exemplars/ai-pass', { method: 'POST', body: JSON.stringify({ text: chunks[i], known }) });
-        out.push(r.text);
-        warns.push(...r.warnings.map((w) => `${i + 1}번째 조각: ${w}`));
-      }
-      setText(out.join('\n')); setAiUsed(true); setAiWarn(warns); setConfirmed(false);
+      // 조각을 3개씩 동시에 보낸다(한 조각에 1분 안팎). 이미 쓰인 자리표시는 본문 전체에서 모아 알려 준다
+      const out: string[] = new Array(chunks.length);
+      const warns: string[][] = chunks.map(() => []);
+      const known = Array.from(new Set(text.match(/\[[^\]\n]{1,12}\]/g) ?? []));
+      let next = 0, done = 0;
+      setAiProgress(`0 / ${chunks.length}`);
+      const worker = async () => {
+        while (next < chunks.length) {
+          const i = next++;
+          const r = await api<{ text: string; warnings: string[] }>('/admin/exemplars/ai-pass', { method: 'POST', body: JSON.stringify({ text: chunks[i], known }) });
+          out[i] = r.text;
+          warns[i] = r.warnings.map((w) => `${i + 1}번째 조각: ${w}`);
+          setAiProgress(`${++done} / ${chunks.length}`);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, worker));
+      setText(out.join('\n')); setAiUsed(true); setAiWarn(warns.flat()); setConfirmed(false);
     } catch (e) { onError((e as Error).message); } finally { setBusy(false); setAiProgress(null); }
   }
 
@@ -436,6 +450,7 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
         </div>
         <button className="btn btn-ghost" onClick={onClose}>닫기</button>
       </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
 
       {rep && (
         <div className="ex-report">
@@ -445,17 +460,6 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
           {Object.entries(rep.counts ?? {}).map(([k, n]) => <span key={k} className="ex-chip">{KIND[k] ?? k} {n}건</span>)}
           {aiUsed && <span className="ex-chip ex-ai"><Sparkles size={12} /> AI 2차 확인함</span>}
         </div>
-      )}
-      {suspects.length > 0 && (
-        // 대부분 일반 낱말이라 접어 둔다(필요할 때만 펼쳐서 가린다)
-        <details className="ex-sus-fold">
-          <summary>이름 후보 낱말 {suspects.length}개 — 대부분 일반 낱말입니다. 펼쳐서 이름이 있을 때만 가리세요.</summary>
-          <div className="ex-sus">
-            {suspects.map((w) => (
-              <button key={w} type="button" className="chip" disabled={!canEdit} onClick={() => maskAll(w)}>{w} <span aria-hidden>→ 가리기</span></button>
-            ))}
-          </div>
-        </details>
       )}
       {masked && <p className="sub" role="status">{masked}</p>}
       {left.length > 0 && <p className="form-error">아직 남은 정보: {left.join(', ')} — 지우지 않으면 승인되지 않습니다.</p>}

@@ -547,11 +547,15 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .admin .table tbody tr:hover td { background: var(--gray-50); }
 .admin .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .admin .filters select, .admin .filters input { border-color: var(--gray-200); border-radius: 8px; min-height: 36px; font-size: var(--fs-sm); }
-/* 예시 서면 검토: 이름 후보 낱말은 접어서 눈에 덜 띄게 */
-.ex-sus-fold { margin: 6px 0 10px; font-size: var(--fs-cap); color: var(--gray-500); }
-.ex-sus-fold summary { cursor: pointer; padding: 4px 0; }
-.ex-sus-fold summary:hover { color: var(--ink); }
-.ex-sus-fold .ex-sus { margin-top: 6px; }
+/* 예시 서면 검토는 모달로: 목록 자리를 잃지 않게. 모바일은 화면 전체 */
+.ex-modal { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, .45); overflow-y: auto; overscroll-behavior: contain; padding: 32px 20px; display: flex; justify-content: center; align-items: flex-start; }
+.ex-modal .ex-review { width: min(980px, 100%); margin: 0; box-shadow: 0 24px 60px rgba(15, 23, 42, .25); }
+.ex-modal .ex-review > .admin-head:first-child { position: sticky; top: -32px; z-index: 2; background: #fff; margin: -20px -22px 8px; padding: 16px 22px 10px; border-bottom: 1px solid var(--gray-100); border-radius: 14px 14px 0 0; }
+@media (max-width: 700px) {
+  .ex-modal { padding: 0; }
+  .ex-modal .ex-review { min-height: 100%; border-radius: 0; border: 0; padding: 16px; }
+  .ex-modal .ex-review > .admin-head:first-child { top: 0; margin: -16px -16px 8px; padding: 12px 16px 10px; border-radius: 0; }
+}
 /* 표가 화면보다 넓으면(모바일) 카드 안에서 가로로 밀어 본다 */
 .admin-card:has(table), .admin .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 /* 모바일 관리자: 위에 한 줄(로고 · 이름 · 사이트 · 로그아웃), 그 아래 가로로 미는 메뉴 탭. 화면을 내려도 위에 붙어 있다 */
@@ -613,7 +617,3 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .ex-progress { height: 8px; border-radius: 999px; background: var(--gray-100); overflow: hidden; margin-top: 8px; max-width: 520px; }
 .ex-progress > span { display: block; height: 100%; background: var(--primary-500); border-radius: inherit; transition: width .4s ease; }
 @media (prefers-reduced-motion: reduce) { .ex-progress > span { transition: none; } }
-.ex-sus { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ex-sus .chip { min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--gray-200); background: #fff; color: var(--gray-800); font-size: var(--fs-sm); cursor: pointer; }
-.ex-sus .chip span { color: var(--primary-600); font-weight: 600; margin-left: 2px; }
-.ex-sus .chip:hover:not(:disabled) { border-color: var(--primary-500); background: var(--primary-50); }
