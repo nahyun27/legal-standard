@@ -85,8 +85,8 @@ class Settings(BaseSettings):
     # bedrock: 법인 AWS 계정의 Bedrock 을 서버 IAM 역할로 부른다(키 없음 — SES 와 같은 방식). fake: 개발·테스트용 고정 문장.
     # 사건 정보는 학습에 쓰이지 않는 경로로만 보낸다(기획서 X-4). AI 이용은 정액 라이선스 원칙(변호사법 §34).
     LLM_PROVIDER: Literal["", "bedrock", "fake"] = ""
-    BEDROCK_REGION: str = "ap-northeast-2"
-    # 모델 ID(또는 inference profile ID)는 법인 AWS 콘솔 Bedrock 에서 서울 리전 제공 여부와 함께 확인해서 넣는다(기본값 없음).
+    BEDROCK_REGION: str = "us-east-1"  # AI 처리는 미국 리전만(us. inference profile) — 개인정보처리방침 7. "이전되는 국가: 미국"과 같아야 한다
+    # 모델 ID(또는 inference profile ID)는 법인 AWS 콘솔 Bedrock(미국 리전)에서 확인해서 넣는다(기본값 없음). 운영값은 deploy/server-deploy.sh.
     # 리전 간 inference profile 이면 요청이 국외에서 처리될 수 있다 — 개인정보처리방침 국외 이전 기재 여부를 함께 정할 것.
     BEDROCK_MODEL_ID: str = ""
     # 생각(thinking)을 켜면 그 토큰도 이 한도에 들어간다. 실제 쓴 만큼만 과금된다.

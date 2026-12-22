@@ -64,11 +64,12 @@ SES_REGION=ap-northeast-2
 MAIL_FROM=모두의 변호사 <no-reply@modulawyer.co.kr>
 EOF
   # AI(서면 초안·예시 서면 AI 확인) — 법인 AWS Bedrock 을 서버 IAM 역할(legalstandard-ec2 의 bedrock-invoke)로 부른다. 키 없음.
-  # global inference profile: 요청이 국외(미국·유럽 등)에서 처리될 수 있다 — 개인정보처리방침 국외 이전 기재 필요.
+  # us inference profile(미국 리전에서만 처리) — 개인정보처리방침 7.·결제 전 동의의 "이전되는 국가: 미국"과 같아야 한다.
+  # 바꾸면(리전·profile) 방침·동의 문구와 IAM 정책(bedrock-invoke)을 함께 고친다.
   cat <<EOF
 LLM_PROVIDER=bedrock
-BEDROCK_REGION=ap-northeast-2
-BEDROCK_MODEL_ID=global.anthropic.claude-opus-4-6-v1
+BEDROCK_REGION=us-east-1
+BEDROCK_MODEL_ID=us.anthropic.claude-opus-4-6-v1
 EOF
   if [ -n "$KAKAO_ID" ] && [ -n "$KAKAO_SECRET" ]; then
     printf 'KAKAO_CLIENT_ID=%s\nKAKAO_CLIENT_SECRET=%s\n' "$KAKAO_ID" "$KAKAO_SECRET"

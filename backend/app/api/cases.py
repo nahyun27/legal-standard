@@ -56,7 +56,7 @@ def withdrawal_notice(needs_retainer: bool) -> list[str]:
 # 접수(결제) 전 개인정보 등 동의 — 법무법인 최종안(2026-12-22, 개인정보 동의 화면문안). 항목마다 따로 체크한다.
 # 문안을 바꾸면 INTAKE_CONSENT_VERSION 을 올리고 프론트 src/data/legal/consents.ts 도 같이 고친다.
 # 고유식별정보(운전면허·외국인등록·여권번호) 동의는 그 번호를 서면에 적는 상품이 생기면 더한다.
-INTAKE_CONSENT_VERSION = "2026-12-22"
+INTAKE_CONSENT_VERSION = "2026-12-22.2"  # .2: AI 처리 국가를 "미국"으로 확정
 INTAKE_CONSENTS = {
     "terms": "이용약관에 동의합니다.",
     "privacy": "개인정보 수집·이용에 동의합니다.",
