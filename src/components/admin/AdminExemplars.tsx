@@ -288,7 +288,7 @@ function UploadCard({ onDone, onError }: { onDone: (msg: string) => void; onErro
       setFiles(files.filter((f) => bad.has(f.name))); setSkipped([]);
       if (!bad.size) setPaste('');
       if (fileInput.current) fileInput.current.value = '';
-      if (ok) onDone(`${ok}건을 올렸습니다. 개인정보를 지운 본만 「검토 대기」에 저장했습니다 — 원본은 저장하지 않았습니다.`);
+      if (ok) onDone(`${ok}건을 올렸습니다. 개인정보를 지운 본만 「검토 대기」에 저장했습니다. 원본은 저장하지 않았습니다.`);
     } catch (e) {
       onError((e as Error).message);
     } finally { setBusy(false); }
@@ -313,7 +313,7 @@ function UploadCard({ onDone, onError }: { onDone: (msg: string) => void; onErro
             <small>여러 개 한 번에 · 30개까지 · HWPX·DOCX·PDF·TXT · 파일당 15MB</small>
           </div>
           <input ref={fileInput} type="file" multiple hidden accept=".hwpx,.docx,.pdf,.txt" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
-          {skipped.length > 0 && <p className="sub" style={{ color: 'var(--warn)' }}>올릴 수 없는 형식이라 뺐습니다: {skipped.join(', ')} — HWP 는 HWPX 로, DOC 는 DOCX 로 저장해 올려 주세요.</p>}
+          {skipped.length > 0 && <p className="sub" style={{ color: 'var(--warn)' }}>올릴 수 없는 형식이라 뺐습니다: {skipped.join(', ')}. HWP 는 HWPX 로, DOC 는 DOCX 로 저장해 올려 주세요.</p>}
           {files.length > 0 && (
             <ul className="file-list">
               {files.map((f, i) => (
@@ -334,7 +334,7 @@ function UploadCard({ onDone, onError }: { onDone: (msg: string) => void; onErro
       {failed.length > 0 && (
         <div className="banner banner-warn" style={{ display: 'block', marginTop: 10 }}>
           <b>읽지 못한 파일 {failed.length}개</b>
-          <ul style={{ margin: '6px 0 0 18px' }}>{failed.map((f) => <li key={f.name}>{f.name} — {f.error}</li>)}</ul>
+          <ul style={{ margin: '6px 0 0 18px' }}>{failed.map((f) => <li key={f.name}>{f.name}: {f.error}</li>)}</ul>
         </div>
       )}
       <div className="action-row">
@@ -443,7 +443,7 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError, error }: {
     <section className="admin-card ex-review">
       <div className="admin-head" style={{ marginBottom: 8 }}>
         <div>
-          <h2 style={{ margin: 0 }}><FileText size={17} style={{ verticalAlign: -3 }} /> {item.pending ? '검토' : '예시 서면'} — {showTitle(item.title)}</h2>
+          <h2 style={{ margin: 0 }}><FileText size={17} style={{ verticalAlign: -3 }} /> {item.pending ? '검토' : '예시 서면'}: {showTitle(item.title)}</h2>
           <p className="sub">
             {item.pending ? `${item.created_by_name ?? '—'} 님이 ${fmtDate(item.created_at, true)}에 올림` : `확인 ${item.checked_by_name ?? '—'} · ${item.checked_at ? fmtDate(item.checked_at, true) : ''}`}
           </p>
@@ -462,11 +462,11 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError, error }: {
         </div>
       )}
       {masked && <p className="sub" role="status">{masked}</p>}
-      {left.length > 0 && <p className="form-error">아직 남은 정보: {left.join(', ')} — 지우지 않으면 승인되지 않습니다.</p>}
+      {left.length > 0 && <p className="form-error">아직 남은 정보: {left.join(', ')}. 지우지 않으면 승인되지 않습니다.</p>}
       {aiWarn.map((w) => <p key={w} className="sub">· {w}</p>)}
 
       <div className="field">
-        <label htmlFor="ex-text">본문 <span className="sub">— 직접 고칠 수 있습니다. 사람은 [갑]·[을], 회사는 [회사1] 처럼 바꿔 주세요.</span></label>
+        <label htmlFor="ex-text">본문 <span className="sub">직접 고칠 수 있습니다. 사람은 [갑]·[을], 회사는 [회사1] 처럼 바꿔 주세요.</span></label>
         <textarea id="ex-text" ref={editor} className="draft-editor" style={{ minHeight: 420 }} value={text} readOnly={!canEdit}
           onChange={(e) => { setText(e.target.value); setConfirmed(false); }} />
         {canEdit && (
@@ -481,7 +481,7 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError, error }: {
         <>
           <div className="ex-grid">
             <div className="field">
-              <label htmlFor="ex-slug">상품 <span className="sub">{rep?.guessed && slug === item.service_slug ? '— 본문을 보고 자동으로 골랐습니다' : ''}</span></label>
+              <label htmlFor="ex-slug">상품 <span className="sub">{rep?.guessed && slug === item.service_slug ? '본문을 보고 자동으로 골랐습니다' : ''}</span></label>
               <select id="ex-slug" value={slug} onChange={(e) => setSlug(e.target.value)}>
                 {slug === 'unclassified' && <option value="unclassified">상품을 골라 주세요</option>}
                 {PRODUCTS.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
@@ -496,7 +496,7 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError, error }: {
                 <input id="ex-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="ex-note">메모 <span className="sub">— 어떤 점이 잘 쓰였는지</span></label>
+                <label htmlFor="ex-note">메모 <span className="sub">어떤 점이 잘 쓰였는지</span></label>
                 <input id="ex-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="예: 청구원인 구성이 깔끔함" />
               </div>
             </div>

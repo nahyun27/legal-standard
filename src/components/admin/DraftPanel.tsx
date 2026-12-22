@@ -118,7 +118,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
       <h2>서면 초안</h2>
       <p className="sub">
         {st?.enabled ? <>AI 초안 사용 가능 · {st.provider === 'fake' ? '개발용 가짜 모델' : st.model}</> : 'AI 초안 생성이 아직 설정되지 않았습니다. 직접 작성은 할 수 있습니다.'}
-        {' · '}템플릿: {data.template.title}{data.template.placeholder && ' (임시안 — 변호사 템플릿으로 교체 예정)'}
+        {' · '}템플릿: {data.template.title}{data.template.placeholder && ' (임시안, 변호사 템플릿으로 교체 예정)'}
       </p>
       <p className="sub">초안은 고객에게 보이지 않습니다. 확정한 서면은 아래 「서면 올리기」로 파일을 올려 검수를 요청하세요.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -190,13 +190,13 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                 {current.extra_prompt && <p className="draft-prompt"><b>추가 지시</b> {current.extra_prompt}</p>}
                 {current.flagged_citations.length > 0 && (
                   <div className="banner banner-warn" style={{ display: 'block', marginBottom: 10 }}>
-                    <b><AlertTriangle size={15} style={{ verticalAlign: -3 }} /> 허용 목록에 없는 인용 {current.flagged_citations.length}건</b> — 원문을 확인하세요.
+                    <b><AlertTriangle size={15} style={{ verticalAlign: -3 }} /> 허용 목록에 없는 인용 {current.flagged_citations.length}건</b>: 원문을 확인하세요.
                     <ul style={{ margin: '6px 0 0 18px' }}>{current.flagged_citations.map((f) => <li key={f.ref}>{f.ref}</li>)}</ul>
                   </div>
                 )}
                 {(current.leaks?.length ?? 0) > 0 && (
                   <div className="banner banner-warn" style={{ display: 'block', marginBottom: 10 }}>
-                    <b><AlertTriangle size={15} style={{ verticalAlign: -3 }} /> 예시 서면에서 섞여 들어온 것 같은 낱말 {current.leaks!.length}개</b> — 이번 사건 정보에는 없고 참고한 예시 서면에만 있는 낱말입니다. 다른 의뢰인의 정보일 수 있으니 확인하고 고치세요.
+                    <b><AlertTriangle size={15} style={{ verticalAlign: -3 }} /> 예시 서면에서 섞여 들어온 것 같은 낱말 {current.leaks!.length}개</b>: 이번 사건 정보에는 없고 참고한 예시 서면에만 있는 낱말입니다. 다른 의뢰인의 정보일 수 있으니 확인하고 고치세요.
                     <ul style={{ margin: '6px 0 0 18px' }}>{current.leaks!.map((l) => <li key={l.text}>{l.text} <small className="sub">({l.kind})</small></li>)}</ul>
                   </div>
                 )}

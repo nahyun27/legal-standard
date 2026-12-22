@@ -41,8 +41,8 @@ export default function AdminReviews() {
           </div>
           <b>{r.title}</b>
           <p style={{ whiteSpace: 'pre-wrap', margin: '6px 0 10px' }}>{r.body}</p>
-          {r.banned.length > 0 && <p className="notice warn">광고 금칙어: {r.banned.join(', ')} — 공개할 수 없습니다.</p>}
-          {r.caution.length > 0 && <p className="notice">주의할 말: {r.caution.join(', ')} — 결과를 약속하는 것처럼 읽히는지 확인하세요.</p>}
+          {r.banned.length > 0 && <p className="notice warn">광고 금칙어: {r.banned.join(', ')}. 공개할 수 없습니다.</p>}
+          {r.caution.length > 0 && <p className="notice">주의할 말: {r.caution.join(', ')}. 결과를 약속하는 것처럼 읽히는지 확인하세요.</p>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             {r.status !== 'approved' && <button type="button" className="btn btn-primary" disabled={r.banned.length > 0} onClick={() => decide(r.id, 'approved')}>공개</button>}
             {r.status !== 'hidden' && <button type="button" className="btn btn-ghost" onClick={() => decide(r.id, 'hidden')}>숨기기</button>}

@@ -121,7 +121,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
               <>
                 {c.conflicts.length > 0 ? (
                   <div className="banner banner-warn" style={{ display: 'block' }}>
-                    <b><AlertTriangle size={16} style={{ verticalAlign: -3 }} /> 이해충돌 후보 {c.conflicts.length}건</b> — 동명이인일 수 있으니 직접 확인하세요.
+                    <b><AlertTriangle size={16} style={{ verticalAlign: -3 }} /> 이해충돌 후보 {c.conflicts.length}건</b>: 동명이인일 수 있으니 직접 확인하세요.
                     <ul style={{ margin: '8px 0 0 18px' }}>
                       {c.conflicts.map((x, i) => (
                         <li key={i}>{x.kind}: {x.name} {x.case_id ? <Link href={`/admin/cases/${x.case_id}`}>({x.case_no})</Link> : x.user_id ? <Link href={`/admin/users/${x.user_id}`}>(회원 #{x.user_id})</Link> : null}</li>
@@ -203,7 +203,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
                       <button className="btn btn-primary" disabled={busy || checked.length < c.checklist.length} onClick={() => act('approve', { checklist: checked })}>
                         검수 완료 ({checked.length}/{c.checklist.length})
                       </button>
-                      <button className="btn btn-ghost" disabled={busy} onClick={async () => { const r = await ask({ title: '검수 반려', description: '반려 사유는 템플릿·문진 개선 자료가 됩니다.', placeholder: '예: 요건사실 누락 — 지연손해금 기산일', confirmLabel: '반려' }); if (r) act('send-back', { reason: r }); }}>반려</button>
+                      <button className="btn btn-ghost" disabled={busy} onClick={async () => { const r = await ask({ title: '검수 반려', description: '반려 사유는 템플릿·문진 개선 자료가 됩니다.', placeholder: '예: 요건사실 누락(지연손해금 기산일)', confirmLabel: '반려' }); if (r) act('send-back', { reason: r }); }}>반려</button>
                     </div>
                     <div className="cite-box">
                       <h3 className="sub-h" style={{ marginTop: 18 }}>인용 법령·판례 확인</h3>
@@ -254,7 +254,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
                   <b>전자 수임약정</b>{' '}
                   {c.retainer_record
                     ? <>서명 {fmtDate(c.retainer_record.signed_at, true)} · {c.retainer_record.name} · 문안 {c.retainer_record.version} · IP {c.retainer_record.ip ?? '—'} <span className="sub mono">({c.retainer_record.sha256.slice(0, 12)}…)</span></>
-                    : <span className="sub">미서명 — 수임 확정 뒤 고객이 내 사건에서 서명합니다</span>}
+                    : <span className="sub">미서명 (수임 확정 뒤 고객이 내 사건에서 서명합니다)</span>}
                 </p>
               )}
               {c.charges.length > 0 && (
