@@ -447,14 +447,15 @@ function ReviewCard({ item, canEdit, st, onClose, onSaved, onError }: {
         </div>
       )}
       {suspects.length > 0 && (
-        <div className="banner banner-warn" style={{ display: 'block' }}>
-          <b><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> 이름일 수 있는 낱말</b> — 이름이 맞으면 눌러 주세요. 본문 전체에서 [인물]로 바뀝니다.
+        // 대부분 일반 낱말이라 접어 둔다(필요할 때만 펼쳐서 가린다)
+        <details className="ex-sus-fold">
+          <summary>이름 후보 낱말 {suspects.length}개 — 대부분 일반 낱말입니다. 펼쳐서 이름이 있을 때만 가리세요.</summary>
           <div className="ex-sus">
             {suspects.map((w) => (
               <button key={w} type="button" className="chip" disabled={!canEdit} onClick={() => maskAll(w)}>{w} <span aria-hidden>→ 가리기</span></button>
             ))}
           </div>
-        </div>
+        </details>
       )}
       {masked && <p className="sub" role="status">{masked}</p>}
       {left.length > 0 && <p className="form-error">아직 남은 정보: {left.join(', ')} — 지우지 않으면 승인되지 않습니다.</p>}

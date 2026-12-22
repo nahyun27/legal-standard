@@ -117,6 +117,16 @@ def test_ai_pass_moves_false_positive_flags_to_warnings(monkeypatch):
     assert len(warns) == 1 and "가려졌을 수 있음" in warns[0] and "계약 종류" in warns[0]
 
 
+def test_broken_glyphs_removed_and_ai_may_drop_junk(monkeypatch):
+    from app.drafting import llm
+    assert deidentify.normalize("청구\ufffd취지\ue0a1 입니다") == "청구취지 입니다"
+    src = "%ㅃ@#&^% 원고는 피고에게 금 5,000,000원을 지급하라. ①항 참조 ※주의\n- 3 -\n" * 10
+    clean = "원고는 피고에게 금 5,000,000원을 지급하라. ①항 참조 ※주의\n" * 10
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: (clean, {}))
+    out, warns = deidentify.ai_pass(src, [])
+    assert out == clean.strip() and not warns  # 기호·쪽 번호만 빠진 결과는 받아들인다
+
+
 @pytest.mark.parametrize("chunk", [3000, 5000])
 def test_split_chunks_respects_size(chunk):
     text = "\n".join(["가" * 900] * 20)

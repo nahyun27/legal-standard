@@ -547,6 +547,11 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .admin .table tbody tr:hover td { background: var(--gray-50); }
 .admin .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .admin .filters select, .admin .filters input { border-color: var(--gray-200); border-radius: 8px; min-height: 36px; font-size: var(--fs-sm); }
+/* 예시 서면 검토: 이름 후보 낱말은 접어서 눈에 덜 띄게 */
+.ex-sus-fold { margin: 6px 0 10px; font-size: var(--fs-cap); color: var(--gray-500); }
+.ex-sus-fold summary { cursor: pointer; padding: 4px 0; }
+.ex-sus-fold summary:hover { color: var(--ink); }
+.ex-sus-fold .ex-sus { margin-top: 6px; }
 /* 표가 화면보다 넓으면(모바일) 카드 안에서 가로로 밀어 본다 */
 .admin-card:has(table), .admin .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 /* 모바일 관리자: 위에 한 줄(로고 · 이름 · 사이트 · 로그아웃), 그 아래 가로로 미는 메뉴 탭. 화면을 내려도 위에 붙어 있다 */
