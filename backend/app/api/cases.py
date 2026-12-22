@@ -30,21 +30,49 @@ from app.schemas.case import ConfirmIn, IntakeIn, PaymentStartIn, RetainerSignIn
 
 logger = logging.getLogger("payments")
 
-# 결제 전 동의 문안(초안 — 법무법인 확정 필요). 문안을 바꾸면 settings.CONSENT_VERSION 을 올린다.
+# 결제 전 동의 문안 — 법무법인 최종안(2026-12-22, 청약철회·환불 규정 "화면 표시 문구").
+# 문안을 바꾸면 settings.CONSENT_VERSION 을 올린다. 착수 후 청약철회 제한은 고지 상자(WITHDRAWAL_NOTICE)와
+# 따로 받는 체크(agree_withdrawal)가 요건이다(전자상거래법 제17조 제2항 단서·제6항, 시행령 제21조) — 둘 다 기록한다.
 CONSENT_ITEMS = {
     "agree_engagement": "표준 업무범위와 수임 조건(포함·불포함 업무, 처리 기간, 실비 별도)을 확인했습니다.",
     "agree_costs": "표시된 보수(수임료)에는 인지대·송달료 등 법원·행정기관에 내는 실비가 포함되어 있지 않음을 확인했습니다. 실비는 이 화면에 안내된 방법(제출할 때 직접 납부 또는 예상액을 함께 결제)으로 따로 냅니다.",
-    "agree_withdrawal": "결제 후 7일 이내 청약철회가 가능하나, 담당 변호사가 수임을 확정하고 업무를 시작한 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한될 수 있음을 안내받았습니다. 수임이 확정되지 않으면 전액 환불됩니다.",
+    "agree_withdrawal": "담당 변호사가 수임을 확정하여 착수한 뒤에는 청약철회를 할 수 없고 수임료가 반환되지 않는다는 점을 확인했으며, 이에 동의합니다.",
 }
+_LAW = "「전자상거래 등에서의 소비자보호에 관한 법률」 제17조 제2항에 따라 청약철회를 할 수 없고, 수임료는 반환되지 않습니다."
 
-# 접수 전 확인 및 동의(시안 v6, 초안 — 법무법인 확정 필요). 문안을 바꾸면 INTAKE_CONSENT_VERSION 을 올린다.
-INTAKE_CONSENT_VERSION = "2026-12-20"
+
+def withdrawal_notice(needs_retainer: bool) -> list[str]:
+    """결제 버튼 바로 위 고지 상자. 「변호사에게 맡기기」(수임약정 서명 때 착수)는 셋째 문장이 다르다."""
+    start = (f"수임이 확정된 뒤 전자 수임약정에 서명하시면 변호사가 바로 업무에 착수합니다. 착수 후에는 {_LAW}" if needs_retainer
+             else f"수임이 확정되면 변호사가 바로 업무에 착수합니다. 착수 후에는 {_LAW}")
+    return [
+        "결제 후 담당 변호사가 24시간 안에 수임 여부를 검토합니다. 수임이 확정되지 않으면 결제금액은 전액 반환됩니다.",
+        "수임 확정 전에는 '내 사건'에서 언제든지 신청을 취소하고 전액을 돌려받을 수 있습니다.",
+        start,
+        "실시하지 않은 출석 요금과 쓰지 않은 실비는 착수 후에도 반환됩니다.",
+    ]
+
+
+# 접수(결제) 전 개인정보 등 동의 — 법무법인 최종안(2026-12-22, 개인정보 동의 화면문안). 항목마다 따로 체크한다.
+# 문안을 바꾸면 INTAKE_CONSENT_VERSION 을 올리고 프론트 src/data/legal/consents.ts 도 같이 고친다.
+# 고유식별정보(운전면허·외국인등록·여권번호) 동의는 그 번호를 서면에 적는 상품이 생기면 더한다.
+INTAKE_CONSENT_VERSION = "2026-12-22"
 INTAKE_CONSENTS = {
     "terms": "이용약관에 동의합니다.",
-    "privacy": "개인정보 수집·이용에 동의합니다. 민감정보가 필요한 사건은 접수 후 따로 동의를 받습니다.",
+    "privacy": "개인정보 수집·이용에 동의합니다.",
+    "sensitive": "민감정보 처리에 동의합니다.",
+    "genai": "생성형 인공지능 서비스 이용과 이에 따른 개인정보 국외 이전에 동의합니다.",
     "retainer": "수임 검토 후 전자 수임약정을 체결하는 데 동의합니다.",
-    "genai": "서면의 초안 작성과 자료 정리에 생성형 인공지능 서비스가 활용될 수 있고, 결과물은 담당 변호사가 검토·수정하여 제공한다는 점에 동의합니다.",
 }
+
+
+def intake_consent_rules(product: Product, track: str | None) -> dict[str, bool]:
+    """이 상품·방식에서 보여 줄 동의 항목과 필수 여부. 민감정보는 형사·가사만 필수, 수임약정은 「변호사에게 맡기기」만."""
+    rules = {"terms": True, "privacy": True, "sensitive": product.sensitive_required, "genai": True}
+    if product.needs_retainer(track):
+        rules["retainer"] = True
+    return rules
+
 
 router = APIRouter(tags=["cases"])
 
@@ -170,8 +198,9 @@ def create_case(payload: IntakeIn, request: Request, user: User = Depends(get_on
     track = check_track(product, payload.track)
     units = check_units(product, payload.units)
     check_screening(product, payload.screening)
-    if not all(payload.intake_consents.get(k) for k in INTAKE_CONSENTS):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="확인 및 동의 항목에 모두 동의해 주세요.")
+    rules = intake_consent_rules(product, track)
+    if not all(payload.intake_consents.get(k) for k, req in rules.items() if req):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="필수 동의 항목에 모두 동의해 주세요.")
     if product.needs_claim_amount and not payload.claim_amount:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="청구 금액을 입력해 주세요.")
 
@@ -191,7 +220,11 @@ def create_case(payload: IntakeIn, request: Request, user: User = Depends(get_on
     c.track, c.units, c.service_name = track, units, service_name(product, track, units)
     c.intake = {"client_name": payload.client_name, "phone": payload.phone, "facts": payload.facts, "answers": payload.answers,
                 **({"screening": payload.screening} if product.screening else {}),
-                "consents": {"version": INTAKE_CONSENT_VERSION, "agreed_at": now().isoformat(), "items": INTAKE_CONSENTS}}
+                # 항목별로 문구·필수 여부·동의 여부를 남긴다(동의 일시·문구 버전·접속 IP 는 함께 받은 한 번의 제출 기준)
+                "consents": {"version": INTAKE_CONSENT_VERSION, "agreed_at": now().isoformat(),
+                             "ip": request.client.host if request.client else None,
+                             "items": {k: {"text": INTAKE_CONSENTS[k], "required": req, "agreed": bool(payload.intake_consents.get(k))}
+                                       for k, req in rules.items()}}}
     c.opponent_name = (payload.opponent_name or "").strip() or None
     c.opponent_key = name_key(c.opponent_name)
     c.parent_case_id = payload.parent_case_id
@@ -280,9 +313,23 @@ def sign_retainer(case_id: int, payload: RetainerSignIn, request: Request, user:
 # ---------- 결제 -------------------------------------------------------------
 
 
+@router.get("/consents/intake")
+def intake_consents(service: str, track: str | None = None) -> dict:
+    product = get_product(service)
+    if product is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="지금은 접수할 수 없는 상품입니다.")
+    rules = intake_consent_rules(product, track)
+    return {"version": INTAKE_CONSENT_VERSION, "items": [{"key": k, "text": INTAKE_CONSENTS[k], "required": req} for k, req in rules.items()]}
+
+
+def _needs_retainer(service: str | None, track: str | None) -> bool:
+    product = get_product(service or "")
+    return bool(product and product.needs_retainer(track))
+
+
 @router.get("/consents/payment")
-def payment_consents() -> dict:
-    return {"version": settings.CONSENT_VERSION, "items": CONSENT_ITEMS}
+def payment_consents(service: str | None = None, track: str | None = None) -> dict:
+    return {"version": settings.CONSENT_VERSION, "items": CONSENT_ITEMS, "notice": withdrawal_notice(_needs_retainer(service, track))}
 
 
 @router.post("/cases/{case_id}/payment")
@@ -294,6 +341,7 @@ def start_payment(case_id: int, payload: PaymentStartIn, request: Request, user:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="결제 금액이 정해지지 않은 사건입니다.")
     # 누가 언제 어느 버전의 안내에 동의했는지 남긴다(청약철회 제한 고지의 증빙)
     c.consents = {"version": settings.CONSENT_VERSION, "agreed_at": now().isoformat(), "items": CONSENT_ITEMS,
+                  "notice": withdrawal_notice(_needs_retainer(c.service_slug, c.track)),
                   "ip": request.client.host if request.client else None}
     # 토스 orderId: 영문·숫자·-·_ 6~64자. 시도마다 새로 발급(같은 orderId 재사용 불가).
     p = Payment(case_id=c.id, order_id=f"LS-{c.id}-{secrets.token_hex(6)}", amount=c.total, simulated=settings.payment_simulated)

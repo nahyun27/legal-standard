@@ -51,7 +51,7 @@ export default function ServiceOrder({ service: s }: { service: Service }) {
             {isTbd ? <li>가격은 확정되면 공개합니다</li> : <li>부가세 포함 총액{s.unitCount && ` · ${s.unitCount.label} 1개 기준(1개 늘 때마다 +50%)`}</li>}
             {s.turnaround && <li>{s.turnaround}</li>}
             {s.costs && chosen?.key !== 'self' && <li>인지대·송달료는 결제 화면에서 사건에 맞춰 계산해 더합니다</li>}
-            {!isQuote && !isTbd && chosen?.key !== 'self' && <li>수임하지 않으면 전액 환불</li>}
+            {!isQuote && !isTbd && chosen?.key !== 'self' && <li>수임이 확정되지 않으면 결제금액은 전액 반환됩니다</li>}
           </ul>
           {!isQuote && !isTbd && (
             <details className="vat-detail">

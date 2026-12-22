@@ -20,7 +20,7 @@ class IntakeIn(BaseModel):
     source: str | None = Field(default=None, max_length=100)
     # "다음 단계 이어서 신청"이면 이전 사건 id — 본인 사건이어야 한다
     parent_case_id: int | None = None
-    # 접수 전 확인 및 동의(api.cases.INTAKE_CONSENTS 키) — 모두 true 여야 접수된다
+    # 접수 전 동의(api.cases.INTAKE_CONSENTS 키) — 상품·방식별 필수 항목(intake_consent_rules)이 true 여야 접수된다
     intake_consents: dict[str, bool] = Field(default_factory=dict)
 
     _name = field_validator("client_name")(normalize_name)

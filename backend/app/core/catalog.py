@@ -54,6 +54,12 @@ class Product:
     max_units: int = 1
     addons: tuple[Addon, ...] = ()
     screening: tuple[Screen, ...] = ()
+    area: str = "civil"  # civil | criminal | family | advisory | consult — 프론트 src/data/services.ts 의 area 와 같게
+
+    @property
+    def sensitive_required(self) -> bool:
+        """형사·가사 상품은 사건 성격상 민감정보가 들어가므로 결제 전 민감정보 처리 동의가 필수(개인정보 동의서 최종안 3.)."""
+        return self.area in ("criminal", "family")
 
     @property
     def is_quote(self) -> bool:
@@ -106,6 +112,7 @@ PRODUCTS: dict[str, Product] = {
             "complaint", "형사 고소장", {"self": 220_000, "atty": 550_000}, "none", 5, COMPLAINT_CHECKS,
             unit_label="고소사실", max_units=5,
             addons=(Addon("police-appearance", "고소인 조사 출석 동행", "1회", APPEARANCE_CRIMINAL),),
+            area="criminal",
         ),
         Product(
             "suspect-defense", "피의사건 정찰 변호",
@@ -118,15 +125,16 @@ PRODUCTS: dict[str, Product] = {
                 Screen("charges", "혐의는 몇 개인가요?", "1개", ("1개", "2개 이상")),
                 Screen("custody", "구속되었거나 구속영장이 청구되었나요?", "아니오", ("예", "아니오")),
             ),
+            area="criminal",
         ),
         Product(
             "contract-review", "계약서 검토",
             {"p5": 99_000, "p10": 165_000, "p20": 330_000, "p20plus": 1_100_000}, "none", 3,
             COMMON_CHECKS + ("계약서 장수가 고른 구간과 맞다", "조항별 위험 표시와 종합 의견이 빠짐없다"),
             labels={"p5": "1~5장", "p10": "6~10장", "p20": "11~20장", "p20plus": "20장 초과"},
-            retainer_options=(),
+            retainer_options=(), area="advisory",
         ),
-        Product("advanced", "심화 사건 상담", None, "none", 1, ("이해충돌을 확인했다", "본체 법인 담당 변호사에게 전달했다")),
+        Product("advanced", "심화 사건 상담", None, "none", 1, ("이해충돌을 확인했다", "본체 법인 담당 변호사에게 전달했다"), area="consult"),
     ]
 }
 

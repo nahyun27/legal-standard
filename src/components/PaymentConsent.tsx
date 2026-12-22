@@ -1,19 +1,28 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { PAY_METHODS, type Consents, type PayMethod } from '@/lib/payment';
 
-/** 결제 전 필수 동의(수임 조건·청약철회 제한 고지)와 결제수단 선택. 문안은 서버가 내려준다(버전 관리). */
-export default function PaymentConsent({ value, onChange, method, onMethod }: {
+/**
+ * 결제수단 선택과 결제 전 확인. 문안은 서버가 내려준다(버전 관리, 결제할 때 사건에 그대로 기록).
+ * 착수 후 청약철회 제한은 법무법인 최종안대로 결제 버튼 바로 위에 접지 않은 고지 상자 + 따로 받는 체크로 둔다
+ * (다른 항목과 묶지 않는다 — '모두 확인'에도 들어가지 않는다). 그래서 이 컴포넌트 바로 다음에 결제 버튼을 둔다.
+ */
+export default function PaymentConsent({ value, onChange, method, onMethod, service, track }: {
   value: Consents; onChange: (v: Consents) => void; method: PayMethod; onMethod: (m: PayMethod) => void;
+  service?: string; track?: string | null;
 }) {
-  const [items, setItems] = useState<Record<string, string> | null>(null);
+  const [doc, setDoc] = useState<{ items: Record<string, string>; notice: string[] } | null>(null);
   useEffect(() => {
-    api<{ items: Record<string, string> }>('/consents/payment', {}, false).then((r) => setItems(r.items)).catch(() => setItems({}));
-  }, []);
-  if (!items) return null;
-  const keys = Object.keys(items) as (keyof Consents)[];
+    const q = new URLSearchParams({ ...(service ? { service } : {}), ...(track ? { track } : {}) });
+    api<{ items: Record<string, string>; notice: string[] }>(`/consents/payment?${q}`, {}, false)
+      .then(setDoc).catch(() => setDoc({ items: {}, notice: [] }));
+  }, [service, track]);
+  if (!doc) return null;
+  const { items, notice } = doc;
+  const keys = (Object.keys(items) as (keyof Consents)[]).filter((k) => k !== 'agree_withdrawal');
   const all = keys.every((k) => value[k]);
   return (
     <div className="pay-box">
@@ -26,8 +35,8 @@ export default function PaymentConsent({ value, onChange, method, onMethod }: {
       </div>
       <div className="consents" style={{ margin: '12px 0 0' }}>
         <label className="consent consent-all">
-          <input type="checkbox" checked={all} onChange={(e) => onChange(Object.fromEntries(keys.map((k) => [k, e.target.checked])) as unknown as Consents)} />
-          <span>결제 전 안내에 모두 동의합니다</span>
+          <input type="checkbox" checked={all} onChange={(e) => onChange({ ...value, ...Object.fromEntries(keys.map((k) => [k, e.target.checked])) })} />
+          <span>업무범위와 실비 안내를 모두 확인했습니다</span>
         </label>
         {keys.map((k) => (
           <label key={k} className="consent consent-long">
@@ -36,6 +45,17 @@ export default function PaymentConsent({ value, onChange, method, onMethod }: {
           </label>
         ))}
       </div>
+      {items.agree_withdrawal && (
+        <div className="withdraw-box" role="region" aria-label="결제 전 꼭 확인해 주세요">
+          <h4>결제 전 꼭 확인해 주세요</h4>
+          <ul>{notice.map((n) => <li key={n}>{n}</li>)}</ul>
+          <p><Link href="/refund" target="_blank">청약철회·환불 규정 보기</Link></p>
+          <label className="consent consent-long">
+            <input type="checkbox" checked={value.agree_withdrawal} onChange={(e) => onChange({ ...value, agree_withdrawal: e.target.checked })} />
+            <span><em className="req">[필수]</em> {items.agree_withdrawal}</span>
+          </label>
+        </div>
+      )}
     </div>
   );
 }

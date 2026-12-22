@@ -16,6 +16,7 @@ const INFO_LINKS = [
   { href: '/about', label: '서비스 소개' },
   { href: '/notice', label: '서비스 운영 고지' },
   { href: '/terms', label: '이용약관' },
+  { href: '/refund', label: '청약철회·환불 규정' },
   { href: '/privacy', label: '개인정보처리방침', strong: true },
 ];
 
@@ -50,7 +51,14 @@ export default function Footer() {
         <div className="footer-legal">
           <p>
             운영 {FIRM.name} · {FIRM.representative} · {FIRM.address}<br />
-            사업자등록번호 {FIRM.bizNo}{FIRM.mailOrderNo && <> · 통신판매업 신고 {FIRM.mailOrderNo}</>}{FIRM.tel && <> · 대표전화 {FIRM.tel}</>} · {FIRM.email}
+            사업자등록번호 {FIRM.bizNo}{FIRM.tel && <> · 전화 {FIRM.tel}</>} · {FIRM.email}<br />
+            {FIRM.mailOrderNo && (
+              <>
+                통신판매업 신고 {FIRM.mailOrderNo}{FIRM.mailOrderAgency && ` (${FIRM.mailOrderAgency})`}
+                {' '}<a href={`https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${FIRM.bizNo.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer">사업자정보 확인</a> ·{' '}
+              </>
+            )}
+            호스팅서비스 제공자 {FIRM.hosting}
           </p>
           <p>{AUTOMATION_NOTICE} 사건의 결과는 사실관계와 증거에 따라 달라질 수 있습니다.</p>
           <p>© 2026 {FIRM.name}. All rights reserved.</p>

@@ -111,7 +111,7 @@ export default function CaseView({ id, justPaid }: { id: number; justPaid: boole
       )}
       {c.status === 'rejected' && (
         <div className="banner banner-warn">
-          표준 서비스로 진행하기 어려워 결제금액 전액을 환불했습니다.{c.reject_reason && <><br /><b>사유</b> {c.reject_reason}</>}
+          표준 서비스로 진행하기 어려워 결제금액 전액을 반환했습니다.{c.reject_reason && <><br /><b>사유</b> {c.reject_reason}</>}
         </div>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -200,12 +200,12 @@ export default function CaseView({ id, justPaid }: { id: number; justPaid: boole
             )}
             {c.status === 'pending_payment' && c.total > 0 && (
               <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
-                <PaymentConsent value={consents} onChange={setConsents} method={method} onMethod={setMethod} />
+                <PaymentConsent value={consents} onChange={setConsents} method={method} onMethod={setMethod} service={c.service_slug} track={c.track} />
                 <button className="btn btn-primary" onClick={() => pay()} disabled={!!busy || !consentsOk(consents)}>{won(c.total)} 결제하기</button>
                 <button className="link-btn" onClick={cancel}>접수 취소</button>
               </div>
             )}
-            {c.paid_at && <p className="sub" style={{ marginTop: 10 }}>결제 {fmtDate(c.paid_at, true)}{c.refunded && ' · 전액 환불됨'}</p>}
+            {c.paid_at && <p className="sub" style={{ marginTop: 10 }}>결제 {fmtDate(c.paid_at, true)}{c.refunded && ' · 전액 반환됨'}</p>}
             {c.receipt_url && <a href={c.receipt_url} target="_blank" rel="noreferrer" className="sub" style={{ textDecoration: 'underline' }}>결제 영수증 보기</a>}
           </div>
 
@@ -284,6 +284,8 @@ function RetainerCard({ caseId, signedAt, clientName, onSigned }: {
                   <span className="hint">문진에 적은 의뢰인 성명과 같게 입력하면 전자 서명으로 기록됩니다.</span>
                 </div>
                 {error && <p className="form-error" role="alert">{error}</p>}
+                {/* 착수 안내(청약철회·환불 규정 최종안 — 서명 버튼 바로 위) */}
+                <p className="withdraw-line">서명하시면 변호사가 바로 업무에 착수하며, 그 뒤에는 청약철회를 할 수 없고 수임료가 반환되지 않습니다.</p>
                 <button className="btn btn-primary" disabled={busy || !agree || name.trim().length < 2} onClick={sign}>수임약정 서명하기</button>
               </div>
             )}

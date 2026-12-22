@@ -4,7 +4,7 @@ from app.models.case import Case
 from tests.conftest import login_as, make_user
 
 INTAKE = {
-    "intake_consents": {k: True for k in ("terms", "privacy", "retainer", "genai")}, "service_slug": "payment-order", "track": "atty", "client_name": "의뢰인", "phone": "010-2222-3333",
+    "intake_consents": {k: True for k in ("terms", "privacy", "sensitive", "retainer", "genai")}, "service_slug": "payment-order", "track": "atty", "client_name": "의뢰인", "phone": "010-2222-3333",
     "opponent_name": "상대회사", "claim_amount": 5_000_000, "facts": "3월에 빌려줌",
 }
 
@@ -201,3 +201,44 @@ def test_long_intake_labels_are_accepted(client, db):
     longest = sorted(labels, key=len, reverse=True)[:40]
     r = client.post("/api/v1/cases", json={**INTAKE, "answers": {k: "확인했어요" for k in longest}})
     assert r.status_code == 200, r.text
+
+
+def test_intake_consent_items_depend_on_product_and_track(client, db):
+    """법무법인 동의서 최종안: 민감정보는 형사·가사만 필수(그 밖은 선택), 수임약정 동의는 「변호사에게 맡기기」만."""
+    items = lambda **p: {i["key"]: i["required"] for i in client.get("/api/v1/consents/intake", params=p).json()["items"]}
+    assert items(service="payment-order", track="self") == {"terms": True, "privacy": True, "sensitive": False, "genai": True}
+    assert items(service="payment-order", track="atty")["retainer"] is True
+    assert items(service="complaint", track="self")["sensitive"] is True
+
+    make_user(client, db, "고객")
+    base = {"terms": True, "privacy": True, "genai": True}
+    # 민사 서면만 받기: 민감정보 선택이라 빼도 접수된다 — 동의하지 않았다는 사실도 남는다
+    c = new_case(client, track="self", intake_consents=base)
+    rec = db.get(Case, c["id"]).intake["consents"]
+    assert rec["items"]["sensitive"] == {"text": "민감정보 처리에 동의합니다.", "required": False, "agreed": False}
+    assert rec["version"] and rec["agreed_at"] and "ip" in rec and "retainer" not in rec["items"]
+    # 형사 고소장은 민감정보 동의가 없으면 접수되지 않는다
+    r = client.post("/api/v1/cases", json={**INTAKE, "service_slug": "complaint", "track": "self", "claim_amount": None, "intake_consents": base})
+    assert r.status_code == 422
+
+
+def test_payment_notice_differs_by_track_and_is_recorded(client, db):
+    self_notice = client.get("/api/v1/consents/payment", params={"service": "payment-order", "track": "self"}).json()["notice"]
+    atty_notice = client.get("/api/v1/consents/payment", params={"service": "payment-order", "track": "atty"}).json()["notice"]
+    assert len(self_notice) == 4 and self_notice[2].startswith("수임이 확정되면") and atty_notice[2].startswith("수임이 확정된 뒤 전자 수임약정에 서명하시면")
+    make_user(client, db, "고객")
+    c = new_case(client)
+    pay(client, c["id"])
+    assert db.get(Case, c["id"]).consents["notice"] == atty_notice
+
+
+def test_backend_product_area_matches_frontend():
+    """민감정보 필수 여부가 상품 분야로 정해지므로 서버와 화면의 분야가 같아야 한다."""
+    import pathlib
+    import re
+
+    from app.core.catalog import PRODUCTS
+    src = (pathlib.Path(__file__).resolve().parents[2] / "src/data/services.ts").read_text(encoding="utf-8")
+    front = dict(re.findall(r"slug: '([a-z-]+)',\s*\n\s*area: '([a-z]+)'", src))
+    for slug, p in PRODUCTS.items():
+        assert front.get(slug) == p.area, slug

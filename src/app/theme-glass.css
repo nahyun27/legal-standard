@@ -616,3 +616,33 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .ex-progress { height: 8px; border-radius: 999px; background: var(--gray-100); overflow: hidden; margin-top: 8px; max-width: 520px; }
 .ex-progress > span { display: block; height: 100%; background: var(--primary-500); border-radius: inherit; transition: width .4s ease; }
 @media (prefers-reduced-motion: reduce) { .ex-progress > span { transition: none; } }
+
+/* ---------- 약관·방침 문서(LegalDoc)와 결제 전 동의(법무법인 최종안 2026-12) ---------- */
+.legal h2 { font-size: var(--fs-xl); margin: 36px 0 10px; }
+.legal h3 { font-size: var(--fs-md); margin: 24px 0 8px; color: var(--ink); }
+.legal p.hang { padding-left: 1.3em; text-indent: -1.3em; }
+.legal ol { padding-left: 1.6em; }
+.legal ol + p.hang, .legal ul + p { margin-top: 4px; }
+.legal a { color: var(--primary-600); text-decoration: underline; text-underline-offset: 3px; }
+.legal-table { font-size: var(--fs-sm); margin: 6px 0 14px; }
+.legal-table th, .legal-table td { vertical-align: top; white-space: normal; line-height: 1.55; }
+.legal-table tbody th { font-weight: 600; color: var(--ink); min-width: 7.5em; }
+.lead-note { background: var(--surface-2, #f5f7fb); border-radius: 12px; padding: 14px 16px; color: var(--ink); }
+.consent-item { border-top: 1px solid var(--line); padding: 12px 0 4px; }
+.consent-item h4 { font-size: var(--fs-sm); margin: 0 0 6px; color: var(--ink); }
+.consent-detail { max-height: 210px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; background: #fff; font-size: var(--fs-xs); }
+.consent-detail p, .consent-detail li { font-size: var(--fs-xs); margin-bottom: 6px; }
+.consent-detail .legal-table { font-size: var(--fs-xs); margin: 4px 0 8px; }
+.consent-detail .legal-table th, .consent-detail .legal-table td { padding: 6px 8px; }
+.consent em.opt { color: var(--gray-500); font-style: normal; }
+.consent-foot { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 6px; }
+.consent-foot p { font-size: var(--fs-xs); color: var(--gray-500); margin: 0; }
+.withdraw-box { margin-top: 14px; border: 1.5px solid var(--primary-600); border-radius: 12px; padding: 14px 16px 6px; background: #f6f8ff; }
+.withdraw-box h4 { margin: 0 0 8px; font-size: var(--fs-md); color: var(--ink); }
+.withdraw-box ul { margin: 0 0 8px; padding-left: 18px; }
+.withdraw-box li { font-size: var(--fs-sm); color: var(--gray-700); line-height: 1.6; margin-bottom: 4px; }
+.withdraw-box p { margin: 0 0 4px; font-size: var(--fs-sm); }
+.withdraw-box a { color: var(--primary-600); text-decoration: underline; text-underline-offset: 3px; }
+.withdraw-box .consent { border-top: 1px dashed var(--line); margin-top: 6px; }
+.withdraw-box .consent em.req, .consents .consent em.req { color: var(--primary-600); font-style: normal; }
+.withdraw-line { font-size: var(--fs-sm); color: var(--ink); background: #f6f8ff; border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
