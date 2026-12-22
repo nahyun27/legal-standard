@@ -191,6 +191,8 @@ class Report:
     suspects: list[str] = field(default_factory=list)
     blocking: list[str] = field(default_factory=list)
     ai_used: bool = False
+    # 이번에 찾아 바꾼 이름(메모리에서만 쓴다 — as_dict 로 저장하지 않는다)
+    found: list[str] = field(default_factory=list)
 
     def add(self, kind: str, n: int) -> None:
         if n:
@@ -322,6 +324,7 @@ def regex_pass(text: str) -> tuple[str, Report]:
         spaced = "[ \t]?".join(map(re.escape, name))  # "김철수"와 "김 철 수"를 함께
         text = re.sub(rf"(?<![가-힣]){spaced}", mapping[name], text)
     rep.names = len(set(mapping.values()))
+    rep.found = list(mapping)
 
     check(text, rep)
     return text, rep
@@ -395,7 +398,7 @@ def ai_pass(chunk: str, known: list[str]) -> tuple[str, list[str]]:
     from app.drafting import llm
 
     hint = f"이미 쓰인 자리표시: {' '.join(known)}\n\n" if known else ""
-    out, _ = llm.generate(AI_SYSTEM, [{"role": "user", "text": f"{hint}<서면>\n{chunk}\n</서면>"}], max_tokens=min(8000, len(chunk) * 2 + 500))
+    out, _ = llm.generate(AI_SYSTEM, [{"role": "user", "text": f"{hint}<서면>\n{chunk}\n</서면>"}], max_tokens=min(32000, len(chunk) * 2 + 8000))  # 생각을 켜는 모델이면 그 토큰도 한도에 들어가므로 넉넉히
     out = re.sub(r"^\s*<서면>\s*|\s*</서면>\s*$", "", out).strip()
     warns = []
     # 모델이 요약·누락했으면 쓰지 않는다

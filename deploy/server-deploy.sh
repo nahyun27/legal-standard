@@ -63,12 +63,19 @@ EOF
 SES_REGION=ap-northeast-2
 MAIL_FROM=모두의 변호사 <no-reply@modulawyer.co.kr>
 EOF
+  # AI(서면 초안·예시 서면 AI 확인) — 법인 AWS Bedrock 을 서버 IAM 역할(legalstandard-ec2 의 bedrock-invoke)로 부른다. 키 없음.
+  # global inference profile: 요청이 국외(미국·유럽 등)에서 처리될 수 있다 — 개인정보처리방침 국외 이전 기재 필요.
+  cat <<EOF
+LLM_PROVIDER=bedrock
+BEDROCK_REGION=ap-northeast-2
+BEDROCK_MODEL_ID=global.anthropic.claude-opus-4-6-v1
+EOF
   if [ -n "$KAKAO_ID" ] && [ -n "$KAKAO_SECRET" ]; then
     printf 'KAKAO_CLIENT_ID=%s\nKAKAO_CLIENT_SECRET=%s\n' "$KAKAO_ID" "$KAKAO_SECRET"
   fi
 } > "$ENVF.tmp"
 chown ubuntu:ubuntu "$ENVF.tmp" && mv "$ENVF.tmp" "$ENVF" && chmod 600 "$ENVF"
-echo ".env: toss ${TOSS_SK%%_sk_*} · mail ses · kakao $([ -n "$KAKAO_ID" ] && echo 있음 || echo 없음)"
+echo ".env: toss ${TOSS_SK%%_sk_*} · mail ses · ai bedrock · kakao $([ -n "$KAKAO_ID" ] && echo 있음 || echo 없음)"
 unset TOSS_SK TOSS_CK DBPW JWT KAKAO_ID KAKAO_SECRET
 
 # 프런트 공개 설정 — NEXT_PUBLIC_* 는 빌드에 고정되므로 빌드 전에 맞춘다(나머지 줄은 건드리지 않는다)

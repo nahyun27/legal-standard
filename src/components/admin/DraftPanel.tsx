@@ -13,7 +13,7 @@ import { api, fmtDate } from '@/lib/api';
 export interface Draft {
   id: number; version: number; content: string; source: 'ai' | 'human'; status: 'generating' | 'ready' | 'failed';
   error: string | null; model: string | null; extra_prompt: string | null; base_version: number | null;
-  exemplar_ids: number[]; flagged_citations: { kind: string; ref: string }[];
+  exemplar_ids: number[]; flagged_citations: { kind: string; ref: string }[]; leaks?: { kind: string; text: string }[];
   input_tokens: number | null; output_tokens: number | null; latency_ms: number | null;
   created_by_name: string | null; created_at: string;
 }
@@ -192,6 +192,12 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                   <div className="banner banner-warn" style={{ display: 'block', marginBottom: 10 }}>
                     <b><AlertTriangle size={15} style={{ verticalAlign: -3 }} /> 허용 목록에 없는 인용 {current.flagged_citations.length}건</b> — 원문을 확인하세요.
                     <ul style={{ margin: '6px 0 0 18px' }}>{current.flagged_citations.map((f) => <li key={f.ref}>{f.ref}</li>)}</ul>
+                  </div>
+                )}
+                {(current.leaks?.length ?? 0) > 0 && (
+                  <div className="banner banner-warn" style={{ display: 'block', marginBottom: 10 }}>
+                    <b><AlertTriangle size={15} style={{ verticalAlign: -3 }} /> 예시 서면에서 섞여 들어온 것 같은 낱말 {current.leaks!.length}개</b> — 이번 사건 정보에는 없고 참고한 예시 서면에만 있는 낱말입니다. 다른 의뢰인의 정보일 수 있으니 확인하고 고치세요.
+                    <ul style={{ margin: '6px 0 0 18px' }}>{current.leaks!.map((l) => <li key={l.text}>{l.text} <small className="sub">({l.kind})</small></li>)}</ul>
                   </div>
                 )}
                 {current.status === 'generating' && <p className="sub"><span className="spinner inline" /> 초안을 만드는 중입니다. 1~2분 걸릴 수 있습니다.</p>}

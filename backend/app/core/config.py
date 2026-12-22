@@ -89,7 +89,8 @@ class Settings(BaseSettings):
     # 모델 ID(또는 inference profile ID)는 법인 AWS 콘솔 Bedrock 에서 서울 리전 제공 여부와 함께 확인해서 넣는다(기본값 없음).
     # 리전 간 inference profile 이면 요청이 국외에서 처리될 수 있다 — 개인정보처리방침 국외 이전 기재 여부를 함께 정할 것.
     BEDROCK_MODEL_ID: str = ""
-    LLM_MAX_TOKENS: int = 8000
+    # 생각(thinking)을 켜면 그 토큰도 이 한도에 들어간다. 실제 쓴 만큼만 과금된다.
+    LLM_MAX_TOKENS: int = 32000
     # 한 번 생성에 넣는 예시 서면 수와 글자 수 상한(입력 비용·지연 통제)
     DRAFT_MAX_EXEMPLARS: int = 3
     DRAFT_EXEMPLAR_CHAR_BUDGET: int = 24_000

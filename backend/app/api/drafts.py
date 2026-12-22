@@ -13,10 +13,10 @@ from app.api.admin import get_staff_user, require, staff_case
 from app.core.audit import record
 from app.core.config import settings
 from app.core.database import get_db
-from app.drafting import llm, service
+from app.drafting import leaks, llm, prompt, service
 from app.drafting.templates import template_for
 from app.models.case import CaseStatus
-from app.models.draft import DocumentDraft
+from app.models.draft import DocumentDraft, DraftExemplar
 from app.models.user import User
 from app.schemas.draft import DraftGenerateIn, DraftSaveIn
 
@@ -26,13 +26,27 @@ router = APIRouter(prefix="/admin", tags=["admin-drafts"])
 DRAFTABLE = (CaseStatus.REVIEWING, CaseStatus.IN_PROGRESS, CaseStatus.LAWYER_REVIEW)
 
 
-def draft_dict(d: DocumentDraft, names: dict[int, str]) -> dict:
+def draft_dict(d: DocumentDraft, names: dict[int, str], leak: list[dict] | None = None) -> dict:
     return {
         "id": d.id, "version": d.version, "content": d.content, "source": d.source, "status": d.status, "error": d.error,
         "model": d.model, "extra_prompt": d.extra_prompt, "base_version": d.base_version, "exemplar_ids": d.exemplar_ids,
         "flagged_citations": d.flagged_citations, "input_tokens": d.input_tokens, "output_tokens": d.output_tokens,
         "latency_ms": d.latency_ms, "created_by_name": names.get(d.created_by or 0), "created_at": d.created_at,
+        "leaks": leak or [],
     }
+
+
+def _leaks(db: Session, c, rows: list[DocumentDraft]) -> dict[int, list[dict]]:
+    """버전마다 '예시 서면에서 섞여 들어온 것 같은 낱말'. 이 사건에서 AI가 참고한 예시 서면 전체와 비교한다
+    (직접 고친 버전도 같은 기준으로 다시 본다 — 지우면 경고도 사라진다). AI 호출 없음."""
+    ids = sorted({i for d in rows for i in (d.exemplar_ids or [])})
+    if not ids:
+        return {}
+    exemplars = [e.content for e in db.scalars(select(DraftExemplar).where(DraftExemplar.id.in_(ids))).all()]
+    extras = "\n".join(d.extra_prompt for d in rows if d.extra_prompt)
+    system, msgs = prompt.build(c, template_for(c.service_slug), [], None, extras or None)
+    known = system + "\n" + msgs[0]["text"]
+    return {d.id: leaks.find(d.content, exemplars, known) for d in rows if d.status == "ready"}
 
 
 def _names(db: Session, rows: list[DocumentDraft]) -> dict[int, str]:
@@ -61,8 +75,9 @@ def list_drafts(case_id: int, staff: User = Depends(get_staff_user), db: Session
     rows = db.scalars(select(DocumentDraft).where(DocumentDraft.case_id == c.id).order_by(DocumentDraft.version.desc())).all()
     tpl = template_for(c.service_slug)
     names = _names(db, list(rows))
+    found = _leaks(db, c, list(rows))
     return {
-        "items": [draft_dict(d, names) for d in rows],
+        "items": [draft_dict(d, names, found.get(d.id)) for d in rows],
         "template": {"title": tpl.title, "placeholder": tpl.placeholder, "sections": [s.title for s in tpl.sections],
                      "allowed_citations": list(tpl.allowed_citations)},
         "can_generate": c.status in [s.value for s in DRAFTABLE],

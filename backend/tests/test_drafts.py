@@ -127,3 +127,43 @@ def test_prompt_excludes_phone_and_uses_only_checked_exemplars(db):
     text = messages[0]["text"]
     assert "010-1234-5678" not in text and "홍길동" in text and "좋은 예시 본문" in text and "더 간결하게" in text
     assert "지어내지" in system
+
+
+# ---- 초안에 예시 서면 정보가 섞여 들어왔는지(AI 호출 없음). 이름·주소·금액은 모두 가상 값 ----
+LEAKY_EXEMPLAR = ("신 청 취 지\n채무자는 채권자에게 7,300,000원을 지급하라.\n"
+                  "피고 박지훈은 2024. 2. 3. 서울 강남구 테헤란로 123에서 돈을 빌렸고, 최민서에게 이를 알렸다.")
+
+
+def test_leak_check_flags_only_exemplar_specific_words():
+    from app.drafting import leaks
+
+    c = Case(user_id=1, service_slug="payment-order", service_name="지급명령 신청", intake=INTAKE, opponent_name="김철수", claim_amount=5_000_000)
+    system, msgs = prompt.build(c, template_for(c.service_slug), [], None, None)
+    draft = ("채무자 김철수는 채권자에게 5,000,000원을 지급하라.\n"
+             "피고 박지훈은 2024. 2. 3. 테헤란로 123에서 7,300,000원을 빌렸다.")
+    found = {f["text"]: f["kind"] for f in leaks.find(draft, [LEAKY_EXEMPLAR], system + msgs[0]["text"])}
+    assert found.get("박지훈") == "이름"
+    assert any("테헤란로 123" in t for t in found)
+    assert found.get("7,300,000") == "숫자" and found.get("2024. 2. 3.") == "날짜"
+    # 이번 사건 정보에 있는 이름·금액은 경고하지 않는다
+    assert "김철수" not in found and "5,000,000" not in found
+    assert leaks.find("깨끗한 초안", [LEAKY_EXEMPLAR], system) == []
+
+
+def test_drafts_api_shows_leaks_and_they_clear_after_edit(client, db, fake_llm):
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    make_user(client, db, "변호사", lawyer=True)
+    ex = DraftExemplar(service_slug="payment-order", title="예시", content=LEAKY_EXEMPLAR, deidentified_checked_by=1)
+    db.add(ex)
+    db.commit()
+    db.add(DocumentDraft(case_id=c.id, version=1, content="피고 박지훈은 돈을 빌렸다.", source="ai", status="ready",
+                         exemplar_ids=[ex.id], flagged_citations=[]))
+    db.commit()
+    v1 = drafts(client, c.id)["items"][0]
+    assert {"kind": "이름", "text": "박지훈"} in v1["leaks"]
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": "피고 김철수는 돈을 빌렸다.", "base_version": 1})
+    assert r.status_code == 200, r.text
+    items = drafts(client, c.id)["items"]
+    assert items[0]["version"] == 2 and items[0]["leaks"] == []
+    assert items[1]["leaks"]  # 이전 버전 경고는 그대로
