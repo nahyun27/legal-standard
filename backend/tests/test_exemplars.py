@@ -321,3 +321,21 @@ def test_regex_catches_layout_from_real_pdf():
         assert leaked not in out, leaked
     for kept in ("법률 제12345호", "(이하 '이 사건 부동산')", "조사관", "임대차", "이유에 대해"):
         assert kept in out, kept
+
+
+def test_bedrock_error_message_says_why(monkeypatch):
+    """Bedrock 오류는 관리자가 알아볼 말 + AWS 코드·설명으로 남는다(본문은 넣지 않는다)."""
+    from botocore.exceptions import ClientError
+
+    from app.drafting import llm
+
+    class Boom:
+        def converse(self, **_):
+            raise ClientError({"Error": {"Code": "ThrottlingException", "Message": "Too many tokens per day, please wait"}}, "Converse")
+
+    monkeypatch.setattr(llm, "_bedrock_client", lambda: Boom())
+    try:
+        llm._bedrock("sys", [{"role": "user", "text": "본문"}], 100)
+    except llm.LLMError as e:
+        msg = str(e)
+    assert "사용 한도" in msg and "ThrottlingException" in msg and "Too many tokens per day" in msg and "본문" not in msg

@@ -14,6 +14,7 @@
 
 import logging
 import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -316,7 +317,9 @@ def _ai_status(db: Session) -> dict:
     return {"ai_enabled": settings.drafting_enabled, "pending": len(rows),
             "done": sum(1 for r in reps if _ai_current(r)),
             "waiting": sum(1 for r in reps if r.get("ai_state") in ("queued", "running")),
-            "failed": sum(1 for r in reps if r.get("ai_error") and not _ai_current(r))}
+            "failed": sum(1 for r in reps if r.get("ai_error") and not _ai_current(r)),
+            # 실패 이유별 건수(많은 순 3개) — 화면에 그대로 보여 원인을 알 수 있게
+            "errors": Counter(r["ai_error"] for r in reps if r.get("ai_error") and not _ai_current(r)).most_common(3)}
 
 
 def _ai_current(r: dict) -> bool:

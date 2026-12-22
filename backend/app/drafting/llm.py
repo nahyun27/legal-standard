@@ -11,6 +11,8 @@ fake: 입력으로 정해지는 고정 문장. 개발·테스트용 — 실제 �
 """
 
 import hashlib
+import logging
+import re
 import threading
 
 from app.core.config import settings
@@ -22,6 +24,21 @@ class DraftingDisabled(RuntimeError):
 
 class LLMError(RuntimeError):
     pass
+
+
+log = logging.getLogger(__name__)
+
+# 자주 나는 Bedrock 오류를 관리자가 알아볼 말로
+_HINT = {
+    "ThrottlingException": "AWS 사용 한도(분당 또는 하루 토큰·요청 수)에 걸렸습니다. 잠시 뒤 다시 하거나 AWS 할당량을 늘려야 합니다",
+    "ServiceQuotaExceededException": "AWS 사용 한도를 넘었습니다. AWS 할당량을 늘려야 합니다",
+    "AccessDeniedException": "AWS 권한이 없습니다. IAM 정책(bedrock-invoke)을 확인해야 합니다",
+    "ValidationException": "AWS 가 요청을 거절했습니다(모델 ID·길이 등)",
+    "ModelNotReadyException": "AWS AI 모델이 잠시 준비되지 않았습니다. 잠시 뒤 다시 하세요",
+    "ServiceUnavailableException": "AWS 쪽 일시 장애입니다. 잠시 뒤 다시 하세요",
+    "InternalServerException": "AWS 쪽 일시 장애입니다. 잠시 뒤 다시 하세요",
+    "ModelTimeoutException": "AI 응답이 너무 오래 걸렸습니다",
+}
 
 
 def model_name() -> str:
@@ -70,10 +87,16 @@ def _bedrock(system: str, messages: list[dict], max_tokens: int) -> tuple[str, d
             inferenceConfig={"maxTokens": max_tokens},
         )
     except ClientError as e:
-        code = e.response.get("Error", {}).get("Code", "ClientError")
-        raise LLMError(f"Bedrock 호출 실패({code})") from None
+        err = e.response.get("Error", {})
+        code = err.get("Code", "ClientError")
+        # AWS 가 주는 설명(예: 분당·하루 토큰 한도)을 짧게 붙여, 관리자 화면에서 원인을 바로 알 수 있게 한다
+        detail = re.sub(r"\s+", " ", str(err.get("Message", ""))).strip()[:160]
+        log.warning("bedrock error %s: %s", code, detail)
+        raise LLMError(f"{_HINT.get(code, 'AWS AI 호출 실패')}({code}{': ' + detail if detail else ''})") from None
     except BotoCoreError as e:
-        raise LLMError(f"Bedrock 연결 실패({type(e).__name__})") from None
+        name = type(e).__name__
+        log.warning("bedrock connection error %s", name)
+        raise LLMError(f"{'AI 응답이 5분 넘게 오지 않았습니다' if 'Timeout' in name else 'AWS 연결 실패'}({name})") from None
     parts = res.get("output", {}).get("message", {}).get("content", [])
     text = "".join(p.get("text", "") for p in parts).strip()
     if not text:

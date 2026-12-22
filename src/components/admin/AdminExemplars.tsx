@@ -16,7 +16,7 @@ import { ALL_SERVICES as SERVICES } from '@/data/services';
 import { api, fmtDate } from '@/lib/api';
 
 interface Report { counts: Record<string, number>; names: number; companies: number; suspects: string[]; blocking: string[]; ai_used: boolean; guessed?: boolean; ai_state?: string; ai_error?: string; ai_warnings?: string[] }
-interface AiBatch { ai_enabled: boolean; pending: number; done: number; waiting: number; failed: number }
+interface AiBatch { ai_enabled: boolean; pending: number; done: number; waiting: number; failed: number; errors?: [string, number][] }
 interface Item {
   id: number; service_slug: string; title: string; note: string | null; active: boolean; chars: number; pending: boolean;
   checked_by_name: string | null; created_by_name: string | null; checked_at: string | null; created_at: string; report: Report | null;
@@ -175,7 +175,14 @@ export default function AdminExemplars() {
                 </div>
               )}
               {batch.failed > 0 && batch.waiting === 0 && (
-                <p className="form-error">{batch.failed}건은 AI 확인에 실패했습니다. 잠시 뒤 다시 눌러 주세요. 계속 실패하면 개발 담당에게 알려 주세요.</p>
+                <div className="form-error">
+                  <p>{batch.failed}건은 AI 확인에 실패했습니다. 다시 누르면 실패한 것부터 이어서 합니다.</p>
+                  {!!batch.errors?.length && (
+                    <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                      {batch.errors.map(([m, n]) => <li key={m}>{m} ({n}건)</li>)}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
           ) : <p className="sub" style={{ marginTop: 4 }}>AI가 켜지면 여기서 대기 건 전체를 AI로 한 번에 확인할 수 있습니다.</p>
@@ -206,7 +213,7 @@ export default function AdminExemplars() {
                     <td>{i.chars.toLocaleString('ko-KR')}자</td>
                     <td>
                       {tab === 'pending' ? (i.created_by_name ?? '—') : (i.checked_by_name ?? '—')}
-                      <div className="sub">{fmtDate((tab === 'pending' ? i.created_at : i.checked_at) ?? i.created_at, true)}{i.report?.ai_used ? ' · AI 확인' : i.report?.ai_state ? ' · AI 확인 중' : i.report?.ai_error ? ' · AI 실패' : ''}</div>
+                      <div className="sub">{fmtDate((tab === 'pending' ? i.created_at : i.checked_at) ?? i.created_at, true)}{i.report?.ai_used ? ' · AI 확인' : i.report?.ai_state ? ' · AI 확인 중' : i.report?.ai_error ? ` · AI 실패: ${i.report.ai_error}` : ''}</div>
                     </td>
                     {tab === 'done' && (
                       <td>
