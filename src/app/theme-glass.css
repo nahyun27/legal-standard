@@ -372,7 +372,8 @@ aside.price-panel { background: transparent; box-shadow: none; border: 0; backdr
 
   --ink: var(--gray-900); --ink-soft: var(--gray-700); --muted: var(--gray-500);
   --line: var(--gray-200); --mist: var(--gray-50); --paper: #fff;
-  --tag: var(--primary-600); --tag-soft: var(--primary-100);
+  /* 강조 글자·작은 장식은 바랜 금색(2026-12-22 요청으로 되돌림). 버튼·입력·선택은 남색. */
+  --tag: #9c7b3c; --tag-soft: #ecdfc2;
   --sky: var(--primary-600); --sky-soft: var(--primary-50); --night: var(--primary-800);
   --kraft: #fff; --kraft-line: var(--gray-200); --kraft-ink: var(--gray-500);
   --glass: #fff; --glass-strong: #fff; --glass-line: var(--gray-200); --glass-blur: none;
@@ -400,8 +401,10 @@ h2 { font-size: clamp(22px, 3vw, var(--fs-2xl)); font-weight: 700; line-height: 
 h3 { font-size: var(--fs-lg); font-weight: 600; line-height: 1.4; letter-spacing: -0.015em; }
 .lead { font-size: var(--fs-body); color: var(--gray-600); line-height: 1.7; }
 .sub, .hint { font-size: var(--fs-sm); color: var(--gray-500); }
-.eyebrow { font-size: var(--fs-cap); font-weight: 600; letter-spacing: .02em; color: var(--primary-600); text-transform: none; }
-h1 em, h2 em { color: var(--primary-600); }
+.eyebrow { font-size: var(--fs-cap); font-weight: 600; letter-spacing: .02em; color: var(--tag); text-transform: none; }
+h1 em, h2 em { color: var(--tag); }
+/* 홈 첫 화면 제목만 예전처럼 크고 굵게(2026-12-22 요청) */
+.hero h1 { font-size: clamp(34px, 4.6vw, 52px); font-weight: 800; line-height: 1.2; letter-spacing: -0.045em; }
 .price, .way-price, .sum-total b, .jtotal b { color: var(--price); font-weight: 700; }
 :focus-visible { outline: 2px solid var(--primary-500); outline-offset: 2px; }
 
@@ -466,7 +469,7 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .auth-brand .trust-seal { background: #fff; border-color: var(--gray-200); }
 .auth-brand .trust-seal b { color: var(--ink); }
 .auth-brand .trust-seal small { color: var(--gray-500); }
-.auth-brand .eyebrow { color: var(--primary-600); }
+.auth-brand .eyebrow { color: var(--tag); }
 .auth-card { border: 1px solid var(--gray-200); box-shadow: none; border-radius: 20px; }
 
 /* 결제 총액: 영수증 */
