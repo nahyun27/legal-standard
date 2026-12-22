@@ -107,6 +107,16 @@ def test_ai_pass_accepts_spacing_fixes_but_not_dropped_text(monkeypatch):
     assert out == src and warns  # 절반이 빠진 결과는 버리고 1차 결과를 둔다
 
 
+def test_ai_pass_moves_false_positive_flags_to_warnings(monkeypatch):
+    from app.drafting import llm
+    src = "원고 [갑]은 피고에게 [을] 계약에 따라 금 5,000,000원을 지급할 것을 청구합니다. " * 5
+    reply = src + '\n<확인 필요>\n- [을]: "피고에게 [을] 계약에 따라" — 계약 종류를 가리키는 말로 보임\n</확인 필요>'
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: (reply, {}))
+    out, warns = deidentify.ai_pass(src, ["[갑]", "[을]"])
+    assert "확인 필요" not in out and out == src.strip()
+    assert len(warns) == 1 and "가려졌을 수 있음" in warns[0] and "계약 종류" in warns[0]
+
+
 @pytest.mark.parametrize("chunk", [3000, 5000])
 def test_split_chunks_respects_size(chunk):
     text = "\n".join(["가" * 900] * 20)
