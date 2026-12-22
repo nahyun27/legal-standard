@@ -99,16 +99,17 @@ def test_ai_pass_requires_ai_and_keeps_regex_result_on_bad_output(client, db, mo
     assert "홍길동" not in r.json()["text"]
 
 
-def test_ai_pass_accepts_spacing_fixes_but_not_dropped_text(monkeypatch):
+def test_ai_pass_trusts_ai_unless_truncated(monkeypatch):
     from app.drafting import llm
     src = "청 구 취 지\n원고는피고에게 금 5,000,000원을 지급하라는\n판결을 구합니다. " * 10
     fixed = "청구취지\n원고는 피고에게 금 5,000,000원을 지급하라는 판결을 구합니다. " * 10
     monkeypatch.setattr(llm, "generate", lambda *a, **k: (fixed, {}))
     out, warns = deidentify.ai_pass(src, [])
     assert out == fixed.strip() and not warns  # 띄어쓰기·줄바꿈만 바뀐 결과는 받아들인다
-    monkeypatch.setattr(llm, "generate", lambda *a, **k: (fixed[: len(fixed) // 2], {}))
+    # AI 답이 출력 한도에 걸려 끊겼을 때(AWS 가 알려 줌)만 1차 결과를 둔다
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: (fixed[: len(fixed) // 2], {"truncated": True}))
     out, warns = deidentify.ai_pass(src, [])
-    assert out == src and warns  # 절반이 빠진 결과는 버리고 1차 결과를 둔다
+    assert out == src and warns
 
 
 def test_ai_pass_fixes_false_positive_placeholders_without_notes(monkeypatch):
@@ -119,6 +120,18 @@ def test_ai_pass_fixes_false_positive_placeholders_without_notes(monkeypatch):
     monkeypatch.setattr(llm, "generate", lambda *a, **k: (fixed + '\n<확인 필요>\n- [을]: "대주[을]" — 낱말 일부\n</확인 필요>', {}))
     out, warns = deidentify.ai_pass(src, ["[갑]", "[을]"])
     assert out == fixed.strip() and "대주주가" in out and "확인 필요" not in out and warns == []
+
+
+def test_ai_pass_may_drop_mojibake_lines(monkeypatch):
+    # 깨진 글은 서버가 지우지 않고 AI 가 지운다(가상 사건번호·날짜)
+    from app.drafting import llm
+    moji = "전자소송 2020가단12345 송달 2020.05.06 수령".encode("cp949").decode("latin-1")
+    src = f"피고들은 외국에서 생활하고 있어 소장 송달 사실을 뒤늦게 인지하였습니다.\n{moji} 2020.05.07 12:00\n" * 3
+    clean = "피고들은 외국에서 생활하고 있어 소장 송달 사실을 뒤늦게 인지하였습니다.\n" * 3
+    assert deidentify.normalize(src) == src.strip()  # 서버는 건드리지 않는다
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: (clean, {}))
+    out, warns = deidentify.ai_pass(src, [])
+    assert out == clean.strip() and warns == []
 
 
 @pytest.mark.parametrize("chunk", [3000, 5000])

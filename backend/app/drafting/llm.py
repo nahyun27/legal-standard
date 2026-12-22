@@ -81,7 +81,8 @@ def _bedrock(system: str, messages: list[dict], max_tokens: int) -> tuple[str, d
     if res.get("stopReason") == "max_tokens":
         text += "\n\n[확인 필요: 출력 길이 한도에 걸려 초안이 중간에 끝났습니다. 다시 생성하거나 나머지를 직접 작성하세요.]"
     usage = res.get("usage", {})
-    return text, {"input_tokens": usage.get("inputTokens"), "output_tokens": usage.get("outputTokens"), "model": settings.BEDROCK_MODEL_ID}
+    return text, {"input_tokens": usage.get("inputTokens"), "output_tokens": usage.get("outputTokens"), "model": settings.BEDROCK_MODEL_ID,
+                  "truncated": res.get("stopReason") == "max_tokens"}
 
 
 def _fake(system: str, messages: list[dict]) -> tuple[str, dict]:
