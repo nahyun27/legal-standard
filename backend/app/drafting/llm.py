@@ -11,6 +11,7 @@ fake: 입력으로 정해지는 고정 문장. 개발·테스트용 — 실제 �
 """
 
 import hashlib
+import threading
 
 from app.core.config import settings
 
@@ -41,18 +42,21 @@ def generate(system: str, messages: list[dict], max_tokens: int | None = None) -
 
 
 _client = None
+_client_lock = threading.Lock()  # 조각을 여러 개 동시에 보낼 때 클라이언트를 한 번만 만든다(boto3 클라이언트 생성은 스레드 안전하지 않다)
 
 
 def _bedrock_client():
     global _client
-    if _client is None:
+    with _client_lock:
+        if _client is not None:
+            return _client
         import boto3
         from botocore.config import Config
 
         # 긴 서면은 응답까지 1~2분 걸릴 수 있다
         _client = boto3.client("bedrock-runtime", region_name=settings.BEDROCK_REGION,
                                config=Config(read_timeout=300, connect_timeout=10, retries={"max_attempts": 2, "mode": "standard"}))
-    return _client
+        return _client
 
 
 def _bedrock(system: str, messages: list[dict], max_tokens: int) -> tuple[str, dict]:

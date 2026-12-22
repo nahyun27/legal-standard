@@ -265,6 +265,28 @@ def test_ai_batch_runs_pending_in_background(client, db, monkeypatch):
     assert st["waiting"] == 0 and st["failed"] == 5
 
 
+def test_ai_whole_sends_chunks_in_parallel_and_keeps_order(monkeypatch):
+    import threading
+    import time
+    from app.api import exemplars as ex_api
+    live, peak, lock = 0, 0, threading.Lock()
+
+    def slow(chunk, known):
+        nonlocal live, peak
+        with lock:
+            live += 1; peak = max(peak, live)
+        time.sleep(0.05)
+        with lock:
+            live -= 1
+        return chunk.upper(), []
+
+    monkeypatch.setattr(deidentify, "ai_pass", slow)
+    text = "\n".join(f"p{i} " + "가" * 2900 for i in range(6))
+    out, warns = ex_api._ai_whole(text)
+    assert out == "\n".join(deidentify.split_chunks(text)).upper() and warns == []
+    assert peak == ex_api.AI_PARALLEL  # 3개씩 동시에
+
+
 def test_ai_batch_stop_clears_waiting(client, db):
     make_user(client, db, "변호사", lawyer=True)
     db.add_all([DraftExemplar(service_slug="payment-order", title=f"w{i}", content="본문 " * 30, deid_report={"ai_state": s}, active=True)

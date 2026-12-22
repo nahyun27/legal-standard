@@ -14,6 +14,7 @@
 
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -237,16 +238,18 @@ def _rep(e: DraftExemplar, **kw) -> None:
     e.deid_report = {k: v for k, v in {**(e.deid_report or {}), **kw}.items() if v is not None}  # 새 dict 로 바꿔야 저장된다
 
 
+AI_PARALLEL = 3  # 한 서면의 조각을 몇 개씩 동시에 보낼지(조각 하나에 1분 안팎)
+
+
 def _ai_whole(text: str) -> tuple[str, list[str]]:
-    out: list[str] = []
-    warns: list[str] = []
+    """조각을 AI_PARALLEL 개씩 동시에 보낸다. 이미 쓰인 자리표시는 본문 전체에서 모아 알려 준다.
+    한 조각이라도 실패하면 예외가 그대로 올라가 그 서면은 실패로 남는다(본문은 바뀌지 않는다)."""
     chunks = deidentify.split_chunks(text)
-    for i, ch in enumerate(chunks):
-        known = sorted(set(_PH.findall("\n".join(out) + "\n" + text)))
-        o, w = deidentify.ai_pass(ch, known)
-        out.append(o)
-        warns += [f"{i + 1}번째 조각: {x}" for x in w]
-    return "\n".join(out), warns
+    known = sorted(set(_PH.findall(text)))
+    with ThreadPoolExecutor(max_workers=AI_PARALLEL) as pool:
+        results = list(pool.map(lambda ch: deidentify.ai_pass(ch, known), chunks))
+    warns = [f"{i + 1}번째 조각: {x}" for i, (_, w) in enumerate(results) for x in w]
+    return "\n".join(o for o, _ in results), warns
 
 
 def _claim(db: Session, ex_id: int) -> str | None:
