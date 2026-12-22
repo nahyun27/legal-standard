@@ -530,7 +530,6 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .admin { background: var(--gray-50); }
 .admin-side { background: #fff; color: var(--gray-600); border-right: 1px solid var(--gray-200); }
 .admin-brand { color: var(--ink); }
-.admin-brand .dot { background: var(--primary-600); }
 .admin-side nav a { color: var(--gray-600); font-weight: 500; font-size: var(--fs-sm); padding: 9px 12px; }
 .admin-side nav a:hover { background: var(--gray-50); color: var(--ink); }
 .admin-side nav a.active { background: var(--primary-50); color: var(--primary-700); font-weight: 600; }

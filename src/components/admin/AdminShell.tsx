@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { BarChart3, ClipboardList, ExternalLink, FileText, LayoutDashboard, LogOut, MessageSquareQuote, Receipt, ScrollText, Settings, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import BrandMark from '@/components/BrandMark';
 import { ReasonProvider } from '@/components/admin/ReasonDialog';
 import { api } from '@/lib/api';
 import { FIRM } from '@/lib/site';
@@ -84,7 +85,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <ReasonProvider>
         <div className="admin">
           <aside className="admin-side">
-            <Link href="/admin" className="admin-brand"><span className="dot" aria-hidden="true" />{FIRM.brand}<small>관리자</small></Link>
+            <Link href="/admin" className="admin-brand"><BrandMark />{FIRM.brand}<small>관리자</small></Link>
             <nav ref={navRef}>
               {NAV.filter((n) => !n.adminOnly || staff.is_admin).map(({ href, label, icon: Icon, exact }) => {
                 const active = exact ? pathname === href : pathname.startsWith(href);

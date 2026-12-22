@@ -75,11 +75,7 @@ h3 { font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.02em; margin-
 }
 .header-inner { display: flex; align-items: center; gap: 28px; height: 64px; }
 .logo { font-weight: 700; font-size: var(--fs-lg); display: flex; align-items: center; gap: 9px; white-space: nowrap; }
-.logo .dot { width: 14px; height: 18px; background: var(--tag); border-radius: 2px 2px 6px 2px; position: relative; }
-.logo .dot::after {
-  content: ''; position: absolute; top: 3px; left: 50%; transform: translateX(-50%);
-  width: 4px; height: 4px; border-radius: 50%; background: #fff;
-}
+.logo .mark { width: 32px; height: 32px; flex: none; }
 .logo small { font-weight: 600; color: var(--ink-soft); font-size: var(--fs-cap); }
 .nav { display: flex; gap: 24px; font-size: var(--fs-md); font-weight: 600; margin-left: auto; }
 .nav a:hover, .nav a[aria-current='page'] { color: var(--tag); }
@@ -329,8 +325,8 @@ details.faq p { padding: 0 0 18px; font-size: var(--fs-md); color: var(--ink-sof
 }
 .nav a:hover::after, .nav a[aria-current='page']::after { transform: scaleX(1); }
 .nav.open a::after { display: none; }
-.logo .dot { transition: transform .4s var(--ease-spring); transform-origin: top center; }
-.logo:hover .dot { transform: rotate(-12deg); }
+.logo .mark { transition: transform .4s var(--ease-spring); }
+.logo:hover .mark { transform: rotate(-8deg); }
 
 /* 히어로: 은은한 종이 질감 + 제목 순차 등장 */
 .hero { position: relative; overflow: hidden; }
@@ -599,7 +595,7 @@ details.faq summary:hover { color: var(--tag); }
   background: var(--night); color: var(--gray-300); padding: 22px 14px;
 }
 .admin-brand { display: flex; align-items: center; gap: 9px; color: #fff; font-weight: 700; padding: 0 8px; }
-.admin-brand .dot { width: 12px; height: 16px; background: var(--tag); border-radius: 2px 2px 5px 2px; }
+.admin-brand .mark { width: 26px; height: 26px; flex: none; }
 .admin-brand small { font-weight: 600; font-size: var(--fs-xs); color: var(--gray-400); margin-left: 2px; }
 .admin-side nav { display: grid; gap: 2px; }
 .admin-side nav a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: var(--fs-md); font-weight: 600; transition: background .15s, color .15s; }

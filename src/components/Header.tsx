@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import BrandMark from '@/components/BrandMark';
 import { FIRM } from '@/lib/site';
 import { AREA_LABEL, LAUNCH_MENU, SERVICES } from '@/data/services';
 
@@ -35,7 +36,7 @@ export default function Header() {
       <div className="container header-inner">
         {/* 브랜드명은 항상 법무법인 명칭과 병기한다(주사무소 외 명칭 규제 대응, 사업기획서 XI) */}
         <Link href="/" className="logo" aria-label={`${FIRM.brand} 홈`}>
-          <span className="dot" aria-hidden="true" />
+          <BrandMark />
           {FIRM.brand} <small>by {FIRM.name}</small>
         </Link>
         <nav className={`nav${open ? ' open' : ''}`}>

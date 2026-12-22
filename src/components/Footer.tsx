@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import BrandMark from '@/components/BrandMark';
 import { AUTOMATION_NOTICE } from '@/data/faq';
 import { COPY_TRACK } from '@/lib/copy';
 import { FIRM, TAGLINE } from '@/lib/site';
@@ -24,7 +25,7 @@ export default function Footer() {
       <div className="container">
         <div className="footer-top">
           <div className="footer-brand">
-            <Link href="/" className="logo"><span className="dot" aria-hidden="true" />{FIRM.brand}</Link>
+            <Link href="/" className="logo"><BrandMark />{FIRM.brand}</Link>
             <p className="footer-tagline">{TAGLINE}</p>
             <p>{FIRM.name}가 직접 운영하는 정찰제 법률서비스입니다. 상담·수임·서면·소송대리는 모두 법인 소속 변호사가 수행합니다.</p>
           </div>
