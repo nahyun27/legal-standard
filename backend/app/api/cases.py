@@ -281,8 +281,15 @@ def retainer_case(db: Session, case_id: int, user: User) -> tuple[Case, "Product
 @router.get("/cases/{case_id}/retainer")
 def get_retainer(case_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     c, product = retainer_case(db, case_id, user)
-    text = retainer.retainer_text(c, product)
-    return {"version": settings.RETAINER_VERSION, "text": text, "sha256": retainer.digest(text), "signed": c.retainer}
+    text = retainer_doc(db, c, product)
+    return {"version": settings.RETAINER_VERSION, "contract": retainer.contract_code(product), "text": text,
+            "sha256": retainer.digest(text), "signed": c.retainer}
+
+
+def retainer_doc(db: Session, c: Case, product) -> str:
+    owner = db.get(User, c.user_id)
+    lawyer = db.get(User, c.lawyer_id) if c.lawyer_id else None
+    return retainer.retainer_text(c, product, owner=owner, lawyer=lawyer)
 
 
 @router.post("/cases/{case_id}/retainer")
@@ -295,14 +302,20 @@ def sign_retainer(case_id: int, payload: RetainerSignIn, request: Request, user:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="수임이 확정된 뒤에 서명할 수 있습니다.")
     if not payload.agree:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="수임약정 내용에 동의해 주세요.")
+    if not payload.agree_privacy:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="계약서의 개인정보 처리에 동의해 주세요.")
+    if len(payload.address.strip()) < 5 or len(payload.birth.strip()) < 6:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="주소와 생년월일(또는 사업자등록번호)을 입력해 주세요.")
     if "".join(payload.name.split()) != "".join((c.intake.get("client_name") or "").split()):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="문진에 적은 의뢰인 성명과 같게 입력해 주세요.")
-    text = retainer.retainer_text(c, product)
+    text = retainer_doc(db, c, product)
     if payload.sha256 != retainer.digest(text):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="수임약정 내용이 바뀌었습니다. 화면을 새로고침한 뒤 다시 확인해 주세요.")
     c.retainer = {
         "version": settings.RETAINER_VERSION, "signed_at": now().isoformat(), "name": payload.name.strip(),
         "ip": request.client.host if request.client else None, "sha256": payload.sha256,
+        "contract": retainer.contract_code(product), "address": payload.address.strip(), "birth": payload.birth.strip(),
+        "agree_privacy": True, "text": text,  # 서명한 본문 그대로 — 계약 내용 확인서·분쟁 대비
     }
     record(db, "case.retainer_sign", actor_id=user.id, target_type="case", target_id=c.id,
            detail={"version": settings.RETAINER_VERSION, "sha256": payload.sha256}, request=request)

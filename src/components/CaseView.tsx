@@ -240,7 +240,10 @@ function RetainerCard({ caseId, signedAt, clientName, onSigned }: {
   const [doc, setDoc] = useState<RetainerDoc | null>(null);
   const [open, setOpen] = useState(!signedAt);
   const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [birth, setBirth] = useState('');
   const [agree, setAgree] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -253,7 +256,7 @@ function RetainerCard({ caseId, signedAt, clientName, onSigned }: {
     setBusy(true);
     setError(null);
     try {
-      onSigned(await api<CaseDetail>(`/cases/${caseId}/retainer`, { method: 'POST', body: JSON.stringify({ name, agree, sha256: doc.sha256 }) }));
+      onSigned(await api<CaseDetail>(`/cases/${caseId}/retainer`, { method: 'POST', body: JSON.stringify({ name, agree, agree_privacy: agreePrivacy, address, birth, sha256: doc.sha256 }) }));
       setOpen(false);
     } catch (e) {
       setError((e as Error).message);
@@ -277,7 +280,17 @@ function RetainerCard({ caseId, signedAt, clientName, onSigned }: {
             <pre className="retainer-text" tabIndex={0}>{doc.text}</pre>
             {!signedAt && (
               <div className="retainer-sign">
-                <label className="consent"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> 위 수임약정 내용을 확인했고 이에 동의합니다.</label>
+                <label className="consent"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> 위 사건위임계약서 내용을 확인했고 이에 동의합니다.</label>
+                <label className="consent"><input type="checkbox" checked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)} /> 계약서 끝의 개인정보 처리에 동의합니다.</label>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="ra">주소</label>
+                  <input id="ra" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="street-address" />
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="rb">생년월일 또는 사업자등록번호</label>
+                  <input id="rb" value={birth} onChange={(e) => setBirth(e.target.value)} placeholder="예: 1990-01-01" />
+                  <span className="hint">계약서 갑(위임인) 란에 들어갑니다. 주민등록번호는 적지 마세요.</span>
+                </div>
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label htmlFor="rs">서명(의뢰인 성명 입력)</label>
                   <input id="rs" value={name} onChange={(e) => setName(e.target.value)} placeholder={clientName} autoComplete="name" />
@@ -286,7 +299,7 @@ function RetainerCard({ caseId, signedAt, clientName, onSigned }: {
                 {error && <p className="form-error" role="alert">{error}</p>}
                 {/* 착수 안내(청약철회·환불 규정 최종안 — 서명 버튼 바로 위) */}
                 <p className="withdraw-line">서명하시면 변호사가 바로 업무에 착수하며, 그 뒤에는 청약철회를 할 수 없고 수임료가 반환되지 않습니다.</p>
-                <button className="btn btn-primary" disabled={busy || !agree || name.trim().length < 2} onClick={sign}>수임약정 서명하기</button>
+                <button className="btn btn-primary" disabled={busy || !agree || !agreePrivacy || name.trim().length < 2 || address.trim().length < 5 || birth.trim().length < 6} onClick={sign}>수임약정 서명하기</button>
               </div>
             )}
           </>

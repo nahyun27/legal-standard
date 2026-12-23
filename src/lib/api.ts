@@ -133,6 +133,7 @@ export interface Charge {
 
 export interface RetainerDoc {
   version: string;
+  contract?: string; // K01 민사 · K02 형사 고소대리 · K03 피의사건 · K13 가사
   text: string;
   sha256: string;
   signed: { version: string; signed_at: string; name: string; sha256: string } | null;

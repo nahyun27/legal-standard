@@ -16,7 +16,7 @@ interface Detail {
   claim_amount: number | null; units: number;
   intake: { client_name?: string; phone?: string; facts?: string; answers?: Record<string, string>; screening?: Record<string, string> };
   retainer: { required: boolean; signed_at: string | null; version: string | null } | null;
-  retainer_record: { version: string; signed_at: string; name: string; ip: string | null; sha256: string } | null;
+  retainer_record: { version: string; signed_at: string; name: string; ip: string | null; sha256: string; contract?: string; address?: string; birth?: string } | null;
   charges: Charge[];
   addons: { key: string; label: string; per: string; options: Record<string, number> }[];
   client: { id: number; name: string; phone: string; email: string | null } | null; source: string | null;
@@ -253,7 +253,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
                 <p style={{ marginBottom: 12 }}>
                   <b>전자 수임약정</b>{' '}
                   {c.retainer_record
-                    ? <>서명 {fmtDate(c.retainer_record.signed_at, true)} · {c.retainer_record.name} · 문안 {c.retainer_record.version} · IP {c.retainer_record.ip ?? '—'} <span className="sub mono">({c.retainer_record.sha256.slice(0, 12)}…)</span></>
+                    ? <>서명 {fmtDate(c.retainer_record.signed_at, true)} · {c.retainer_record.name} · {c.retainer_record.contract ?? '—'} 문안 {c.retainer_record.version} · 주소 {c.retainer_record.address ?? '—'} · 생년월일 {c.retainer_record.birth ?? '—'} · IP {c.retainer_record.ip ?? '—'} <span className="sub mono">({c.retainer_record.sha256.slice(0, 12)}…)</span></>
                     : <span className="sub">미서명 (수임 확정 뒤 고객이 내 사건에서 서명합니다)</span>}
                 </p>
               )}

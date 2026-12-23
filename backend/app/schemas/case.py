@@ -109,6 +109,9 @@ class RetainerSignIn(BaseModel):
 
     name: str = Field(min_length=2, max_length=50)
     agree: bool
+    agree_privacy: bool = False  # 계약서 끝의 개인정보 처리 동의(따로 체크)
+    address: str = Field(default="", max_length=200)  # 계약서 갑 란 — 서명할 때 입력
+    birth: str = Field(default="", max_length=30)  # 생년월일 또는 사업자등록번호
     sha256: str = Field(min_length=64, max_length=64)  # 화면에 보여 준 문안의 해시 — 그 사이 문안이 바뀌었으면 거부
 
 

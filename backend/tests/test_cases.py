@@ -123,7 +123,7 @@ def full_flow_until_review(client, db):
 def sign_retainer(client, case_id, customer="고객"):
     login_as(client, customer)
     doc = client.get(f"/api/v1/cases/{case_id}/retainer").json()
-    r = client.post(f"/api/v1/cases/{case_id}/retainer", json={"name": INTAKE["client_name"], "agree": True, "sha256": doc["sha256"]})
+    r = client.post(f"/api/v1/cases/{case_id}/retainer", json={"name": INTAKE["client_name"], "agree": True, "agree_privacy": True, "address": "서울시 가상구 예시로 1", "birth": "1990-01-01", "sha256": doc["sha256"]})
     assert r.status_code == 200, r.text
     return r.json()
 

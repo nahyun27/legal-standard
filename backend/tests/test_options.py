@@ -2,6 +2,8 @@
 
 import io
 
+from app.models.case import Case
+
 from tests.conftest import login_as, make_user
 from tests.test_cases import CONSENT, INTAKE, new_case, pay
 
@@ -57,16 +59,21 @@ def test_retainer_must_be_signed_before_approval(client, db):
 
     login_as(client, "고객")
     doc = client.get(f"/api/v1/cases/{c['id']}/retainer").json()
-    assert "수임약정서" in doc["text"] and "330,000원" in doc["text"]
-    # 반환 기준은 이용약관 제11조와 같아야 한다 — 착수 후 수임료 비반환(협의 조정 가능), 미실시 출석 요금·남은 실비는 반환
-    assert "착수 후에는" in doc["text"] and "수임료를 반환하지 않습니다" in doc["text"] and "협의하여 조정" in doc["text"]
-    assert "실시하지 않은 기일·조사 출석 요금" in doc["text"] and "비율에 따라 정산" not in doc["text"]
-    wrong = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": "다른사람", "agree": True, "sha256": doc["sha256"]})
+    assert doc["contract"] == "K01" and doc["text"].startswith("사건위임계약서(민사·정찰제)")
+    assert "금 330,000원(부가가치세 포함)" in doc["text"] and "변호사" in doc["text"]
+    # 반환 기준은 이용약관 제11조와 같아야 한다 — 착수 전 전액 반환, 착수 후 원칙적 비반환(협의 조정 가능)
+    assert "착수하기 전에 이 계약이 해지된 경우 을은 지급받은 보수 전액을 갑에게 반환한다" in doc["text"]
+    assert "보수의 반환을 청구하지 못하는 것을 원칙으로 하되" in doc["text"] and "협의하에 이를 조정할 수 있다" in doc["text"]
+    no_privacy = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "sha256": doc["sha256"]})
+    assert no_privacy.status_code == 422  # 개인정보 처리 동의·주소·생년월일이 없으면 서명할 수 없다
+    wrong = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": "다른사람", "agree": True, "agree_privacy": True, "address": "서울시 가상구 예시로 1", "birth": "1990-01-01", "sha256": doc["sha256"]})
     assert wrong.status_code == 422
-    stale = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "sha256": "0" * 64})
+    stale = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "agree_privacy": True, "address": "서울시 가상구 예시로 1", "birth": "1990-01-01", "sha256": "0" * 64})
     assert stale.status_code == 409
-    ok = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "sha256": doc["sha256"]})
+    ok = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "agree_privacy": True, "address": "서울시 가상구 예시로 1", "birth": "1990-01-01", "sha256": doc["sha256"]})
     assert ok.status_code == 200 and ok.json()["retainer"]["signed_at"]
+    rec = db.get(Case, c["id"]).retainer
+    assert rec["text"] == doc["text"] and rec["address"] and rec["birth"] == "1990-01-01" and rec["contract"] == "K01"
 
     login_as(client, "변호사")
     assert client.post(f"/api/v1/admin/cases/{c['id']}/approve", json={"checklist": checklist}).status_code == 200
@@ -76,7 +83,7 @@ def test_retainer_only_after_acceptance_and_only_for_atty(client, db):
     make_user(client, db, "고객")
     c = new_case(client)
     doc = client.get(f"/api/v1/cases/{c['id']}/retainer").json()
-    early = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "sha256": doc["sha256"]})
+    early = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "agree_privacy": True, "address": "서울시 가상구 예시로 1", "birth": "1990-01-01", "sha256": doc["sha256"]})
     assert early.status_code == 400  # 수임 확정 전에는 서명할 수 없다
     self_case = new_case(client, service_slug="certified-letter", track="self")
     assert client.get(f"/api/v1/cases/{self_case['id']}/retainer").status_code == 404
