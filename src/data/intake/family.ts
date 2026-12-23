@@ -16,7 +16,7 @@ const FILE_HOW = ['전자소송(본인 명의 공동인증서·간편인증)', '
 const EVIDENCE_HOW_HINT = '몰래 녹음(내가 빠진 대화), 배우자 휴대폰·계정 무단 열람, 위치추적기 등으로 얻은 자료는 처벌될 수 있고 증거로 쓰기 어려울 수 있습니다. 해당하면 담당자가 먼저 살펴봅니다.';
 
 export const FAMILY_QUESTIONS: Record<string, Question[]> = {
-  // ───────────────────────── 이혼조정신청 (F03) ─────────────────────────
+  // ───────────────────────── 이혼조정신청 (F01-1) ─────────────────────────
   'divorce-mediation': [
     // 0단계 사전 확인
     { page: '1:먼저 확인할 것', key: 'spouse_agrees', summary: '상대방 이혼 동의', label: '상대방도 이혼에 동의하나요?', type: 'choice', required: true,
@@ -128,7 +128,7 @@ export const FAMILY_QUESTIONS: Record<string, Question[]> = {
       hint: '고른 방법에 맞춰 인지·송달료 납부 방법까지 단계별 접수 안내문을 드립니다.' },
   ],
 
-  // ───────────────────── 협의이혼 재산분할협의서 (F04) ─────────────────────
+  // ───────────────────── 협의이혼 재산분할협의서 (F02-1) ─────────────────────
   'divorce-agreement': [
     // 0단계 사전 확인
     { page: '1:먼저 확인할 것', key: 'agreement_status', summary: '합의 정도', label: '배우자와 재산분할 합의를 했나요?', type: 'choice', required: true,
@@ -274,7 +274,7 @@ export const FAMILY_QUESTIONS: Record<string, Question[]> = {
       hint: '2통을 출력해 각자 서명(날인)하고 1통씩 보관합니다. 법원 확인기일 전에 서명을 마치는 것이 좋습니다.' },
   ],
 
-  // ───────────────────── 상간자소송 원고 (F01 소장) ─────────────────────
+  // ───────────────────── 상간자소송 원고 (F03-1 소장) ─────────────────────
   'paramour-plaintiff': [
     // 0단계 사전 확인
     { page: '1:먼저 확인할 것', key: 'divorce_too', summary: '이혼도 진행', label: '배우자와 이혼(소송·조정)도 진행할 예정인가요?', type: 'choice', required: true,
@@ -362,7 +362,7 @@ export const FAMILY_QUESTIONS: Record<string, Question[]> = {
       hint: '고른 방법에 맞춰 인지·송달료 납부 방법까지 단계별 접수 안내문을 드립니다.' },
   ],
 
-  // ───────────────────── 상간자소송 피고 (F02 답변서) ─────────────────────
+  // ───────────────────── 상간자소송 피고 (F04-1 답변서) ─────────────────────
   'paramour-defendant': [
     // 0단계 사전 확인
     { page: '1:먼저 확인할 것', key: 'doc_received', summary: '받은 서류', label: '법원에서 받은 서류는 무엇인가요?', type: 'choice', required: true,

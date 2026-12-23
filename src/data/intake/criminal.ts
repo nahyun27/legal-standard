@@ -10,7 +10,7 @@ const OK = ['확인했어요'];
 const RELATION = ['모르는 사람', '지인', '거래 상대', '직장', '가족·연인(전·현)', '온라인에서만 앎'];
 
 export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
-  // ─────────────────────────── 고소장 (C01 / 변호사용 C02 고소이유서) ───────────────────────────
+  // ─────────────────────────── 고소장 (C01-1 / 변호사용 C01-2 고소이유서) ───────────────────────────
   complaint: [
     // 0단계 사전 확인
     { key: 'crime_type', summary: '피해 유형', label: '어떤 피해를 입었나요? (여러 개 고를 수 있어요)', type: 'multi', required: true, page: 'crime', withUnits: true,
@@ -148,7 +148,7 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
       type: 'choice', required: true, options: OK },
   ],
 
-  // ─────────────────── 불송치 이의신청 · 항고 · 재정신청 (C03 / C04 / C05) ───────────────────
+  // ─────────────────── 불송치 이의신청 · 항고 · 재정신청 (C02-1 / C02-2 / C02-3) ───────────────────
   objection: [
     // 0단계 받은 통지
     { page: '1:받은 통지', key: 'notice_type', summary: '받은 통지', label: '어떤 통지를 받았나요?', type: 'choice', required: true,
@@ -224,7 +224,7 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
       type: 'choice', required: true, options: OK },
   ],
 
-  // ─────────────────────────────── 엄벌탄원서 (C10) ───────────────────────────────
+  // ─────────────────────────────── 엄벌탄원서 (C03-1) ───────────────────────────────
   petition: [
     // 0단계 사전 확인
     { page: '1:먼저 확인할 것', key: 'stage', summary: '사건 단계', label: '사건이 지금 어느 단계인가요?', type: 'choice', required: true,
@@ -296,7 +296,7 @@ export const CRIMINAL_QUESTIONS: Record<string, Question[]> = {
       type: 'choice', required: true, options: OK },
   ],
 
-  // ─────────────────────────────── 배상명령신청 (C09) ───────────────────────────────
+  // ─────────────────────────────── 배상명령신청 (C04-1) ───────────────────────────────
   restitution: [
     // 0단계 사전 확인
     { page: '1:먼저 확인할 것', key: 'trial_stage', summary: '재판 단계', label: '가해자가 형사재판을 받고 있나요?', type: 'choice', required: true,

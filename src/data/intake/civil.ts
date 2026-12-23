@@ -8,7 +8,7 @@ import type { Question } from '@/data/intakeQuestions';
 const YES_NO = ['예', '아니오'];
 
 export const CIVIL_QUESTIONS: Record<string, Question[]> = {
-  // ── 내용증명(M01) ─────────────────────────────────────────────
+  // ── 내용증명(M01-1) ─────────────────────────────────────────────
   'certified-letter': [
     // 0단계 사전 확인
     { page: '1:먼저 확인할 것', key: 'notice_type', summary: '통지 유형', label: '무엇을 요구하는 내용증명인가요?', type: 'choice', required: true,
@@ -125,7 +125,7 @@ export const CIVIL_QUESTIONS: Record<string, Question[]> = {
       hint: '고른 방법에 맞춰 발송 안내서를 드립니다. 받은 날짜를 증명하려면 배달증명을 함께 신청하는 것이 좋습니다.' },
   ],
 
-  // ── 지급명령 신청(M02) ───────────────────────────────────────
+  // ── 지급명령 신청(M02-1) ───────────────────────────────────────
   'payment-order': [
     // 0단계
     { page: '1:먼저 확인할 것', key: 'is_money', summary: '청구 대상', label: '받으려는 것이 돈인가요?', type: 'choice', required: true,
@@ -199,7 +199,7 @@ export const CIVIL_QUESTIONS: Record<string, Question[]> = {
       options: ['전자소송(본인 인증 필요)', '관할 법원 방문 접수'], hint: '고른 방법에 맞춰 제출 안내서를 드립니다.' },
   ],
 
-  // ── 주택임차권등기명령(M03) ──────────────────────────────────
+  // ── 주택임차권등기명령(M03-1) ──────────────────────────────────
   'lease-registration': [
     // 0단계
     { page: '1:먼저 확인할 것', key: 'lease_ended', summary: '계약 종료', label: '임대차계약이 끝났나요?', type: 'choice', required: true,

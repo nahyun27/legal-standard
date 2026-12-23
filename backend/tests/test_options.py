@@ -58,6 +58,9 @@ def test_retainer_must_be_signed_before_approval(client, db):
     login_as(client, "고객")
     doc = client.get(f"/api/v1/cases/{c['id']}/retainer").json()
     assert "수임약정서" in doc["text"] and "330,000원" in doc["text"]
+    # 반환 기준은 이용약관 제11조와 같아야 한다 — 착수 후 수임료 비반환(협의 조정 가능), 미실시 출석 요금·남은 실비는 반환
+    assert "착수 후에는" in doc["text"] and "수임료를 반환하지 않습니다" in doc["text"] and "협의하여 조정" in doc["text"]
+    assert "실시하지 않은 기일·조사 출석 요금" in doc["text"] and "비율에 따라 정산" not in doc["text"]
     wrong = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": "다른사람", "agree": True, "sha256": doc["sha256"]})
     assert wrong.status_code == 422
     stale = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "sha256": "0" * 64})

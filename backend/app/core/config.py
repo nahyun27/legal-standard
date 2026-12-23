@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     # 결제 전 동의(청약철회 제한·수임 조건) 문안 버전. 문안을 바꾸면 올려서 누가 어느 버전에 동의했는지 남긴다.
     CONSENT_VERSION: str = "2026-12-22"
     # 전자 수임약정 문안 버전(app/core/retainer.py). 문안을 바꾸면 올린다 — 서명 기록에 버전과 본문 해시가 남는다.
-    RETAINER_VERSION: str = "2026-11-draft-2"
+    RETAINER_VERSION: str = "2026-12-23"
     FIRM_NAME: str = "법무법인(유한) 에스제이파트너스"
 
     # 관리자 2단계 인증(TOTP). 운영 환경에서는 이 값과 무관하게 항상 켜진다.
