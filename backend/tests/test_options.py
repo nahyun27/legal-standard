@@ -94,12 +94,12 @@ def test_extra_charge_flow(client, db):
     url = f"/api/v1/admin/cases/{c['id']}/charges"
     assert client.post(url, json={"addon": "police-appearance", "option": "제주", "note": "조사 출석"}).status_code == 400
     assert client.post(url, json={"addon": "court-appearance", "option": "수도권", "note": "기일"}).status_code == 400
-    r = client.post(url, json={"addon": "police-appearance", "option": "출석 1회", "note": "11/20(목) 14:00 서초경찰서"})
+    r = client.post(url, json={"addon": "police-appearance", "option": "수도권", "note": "11/20(목) 14:00 서초경찰서"})
     assert r.status_code == 200 and r.json()["total"] == 1_100_000
     ch = r.json()
 
     make_user(client, db, "직원", admin=True)
-    assert client.post(url, json={"addon": "police-appearance", "option": "출석 1회", "note": "직원 시도"}).status_code == 403
+    assert client.post(url, json={"addon": "police-appearance", "option": "수도권", "note": "직원 시도"}).status_code == 403
 
     login_as(client, "고객")
     body = client.get(f"/api/v1/cases/{c['id']}").json()
@@ -116,7 +116,7 @@ def test_extra_charge_flow(client, db):
 
 def test_pending_charge_can_be_canceled(client, db):
     c = accepted(client, db, **COMPLAINT)
-    ch = client.post(f"/api/v1/admin/cases/{c['id']}/charges", json={"addon": "police-appearance", "option": "출석 1회", "note": "기일 변경 전"}).json()
+    ch = client.post(f"/api/v1/admin/cases/{c['id']}/charges", json={"addon": "police-appearance", "option": "수도권", "note": "기일 변경 전"}).json()
     r = client.post(f"/api/v1/admin/cases/{c['id']}/charges/{ch['id']}/cancel", json={"reason": "기일 취소"})
     assert r.status_code == 200 and r.json()["status"] == "canceled"
     login_as(client, "고객")

@@ -8,8 +8,10 @@ import type { Area, PrepKey, Service, Track, TrackKind } from './types';
  * 가격 한 줄은 `{ kind: …, label: …, amount: … }` 형식을 지킬 것 — 테스트가 이 형식으로 읽는다.
  */
 
-const APPEAR = { label: '변론기일 출석', per: '기일 1회당', options: [{ label: '출석 1회', amount: 770_000 }] };
-const MEDIATE = { label: '조정기일 출석', per: '기일 1회당', options: [{ label: '출석 1회', amount: 770_000 }] };
+// 출석 요금(부가세 포함) — 수도권(서울·인천·경기) / 그 밖의 지역. 사건위임계약서 제7조·catalog.py 와 같게(2026-12-23 확정).
+const REGIONS = (metro: number) => [{ label: '수도권', amount: metro }, { label: '그 밖의 지역', amount: 1_400_000 }];
+const APPEAR = { label: '변론기일 출석', per: '기일 1회당', options: REGIONS(770_000) };
+const MEDIATE = { label: '조정기일 출석', per: '기일 1회당', options: REGIONS(770_000) };
 
 export const ALL_SERVICES: Service[] = [
   // ── 민사 ─────────────────────────────────────────────────────
@@ -242,7 +244,7 @@ export const ALL_SERVICES: Service[] = [
       { kind: 'self', label: '서면만 받기', note: '고소장 + 접수 안내', amount: 220_000 },
       { kind: 'atty', label: '변호사에게 맡기기', note: '고소대리인 선임계 제출 포함', amount: 550_000, retainer: true },
     ],
-    addons: [{ label: '고소인 조사 출석 동행', per: '1회당', options: [{ label: '출석 1회', amount: 1_100_000 }] }],
+    addons: [{ label: '고소인 조사 출석 동행', per: '1회당', options: REGIONS(1_100_000) }],
     unitCount: { label: '고소사실', max: 5 },
     intakeNotice: '정찰가는 피해 금액 2억 원 이하, 고소사실 5개 이하 사건에만 적용됩니다. 이를 넘으면 심화 사건 상담으로 안내해 드립니다.',
     chips: ['5영업일 안에 완성', '불송치 이의신청과 연결'],

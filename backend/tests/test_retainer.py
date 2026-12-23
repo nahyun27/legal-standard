@@ -42,6 +42,12 @@ def test_contract_is_complete(product, track):
     nums = [int(n) for n in re.findall(r"^제(\d+)조 \[", text, re.M)]
     assert nums == list(range(1, len(nums) + 1)) and nums[-1] == (18 if code == "K03" else 17)
     assert "[특약]" in text and "[개인정보 처리 동의]" in text
+    # 2026-12-23 개정(K01·K02·K03 Ver 1.4, K13 Ver 1.2): 전자결제로만, 서명 때 착수, 3영업일 반환, 영수증
+    assert "결제하는 방법으로만 지급" in text and "을은 갑이 이 계약에 서명한 때에" in text
+    assert "3영업일 이내에, 결제를 취소하는 등 갑이 결제한 수단으로 한다" in text and "신용카드 매출전표" in text
+    assert "위임계약의 성립과 동시에" not in text
+    if code != "K03":
+        assert "제1항 제1호의 요금을 적용한다" in text and "그 밖의 지역에 있는" in text and "출석 요금 전액을 결제한 수단으로 반환한다" in text
     if code == "K13":
         assert "협의이혼의 의사확인은 당사자 본인이 받는 절차" in text
         attend = retainer.SCOPES[product.slug].attend
@@ -59,11 +65,13 @@ def test_amounts_follow_the_case():
     p = get_product("complaint")
     text = retainer.retainer_text(fake_case(p, "atty", units=2, fee=750_000, vat=75_000), p)
     assert "고소사실 2개에 관한 고소장" in text and "금 825,000원(부가가치세 포함)" in text
-    assert "1개당 금 275,000원(부가가치세 포함)" in text and "조사 1회당 금 1,100,000원(부가가치세 포함)" in text
+    assert "1개당 금 275,000원(부가가치세 포함)을 '내 사건' 화면에서 추가로 결제한다" in text
+    assert "수사기관: 금 1,100,000원" in text and "그 밖의 지역에 있는 법원·수사기관: 금 1,400,000원" in text
     assert "사건명: 사기(돈·물건) 고소" in text and "민감정보의 처리" in text
     d = get_product("suspect-defense")
     text = retainer.retainer_text(fake_case(d, "appear"), d)
     assert "☑ 수사단계 출석 변호" in text and "□ 수사단계 의견서" in text and "금 2,420,000원" in text
     po = get_product("payment-order")
     text = retainer.retainer_text(fake_case(po, "atty", costs=[{"amount": 30_000}, {"amount": 5_000}]), po)
-    assert "금 35,000원을 보수와 함께 결제하여 예치한다" in text and "기일 1회당 금 770,000원" in text
+    assert "금 35,000원을 보수와 함께 결제하여 예치한다" in text
+    assert "수도권(서울특별시·인천광역시·경기도)에 있는 법원·수사기관: 금 770,000원" in text and "법원·수사기관: 금 1,400,000원" in text

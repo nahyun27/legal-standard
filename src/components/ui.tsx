@@ -168,6 +168,7 @@ export function AddonLines({ service }: { service: Service }) {
       {service.addons?.map((a) => (
         <p key={a.label} className="addon">
           + <b>{a.label}</b> ({a.per}) · {a.options.length === 1 ? `${num(a.options[0].amount)}원` : a.options.map((o) => `${o.label} ${num(o.amount)}원`).join(' / ')}
+          {a.options.some((o) => o.label === '수도권') && ' · 수도권은 서울·인천·경기, 원격 기일은 수도권 요금'}
         </p>
       ))}
     </>

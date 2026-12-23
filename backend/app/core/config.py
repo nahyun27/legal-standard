@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     # 결제 전 동의(청약철회 제한·수임 조건) 문안 버전. 문안을 바꾸면 올려서 누가 어느 버전에 동의했는지 남긴다.
     CONSENT_VERSION: str = "2026-12-22"
     # 전자 수임약정 문안 버전(app/core/retainer.py). 문안을 바꾸면 올린다 — 서명 기록에 버전과 본문 해시가 남는다.
-    RETAINER_VERSION: str = "2026-12-23.2"
+    RETAINER_VERSION: str = "2026-12-23.3"
     # 분야별 사건위임계약서(K01·K02·K03·K13)의 빈칸 중 사건 정보로 채울 수 없는 값 — 법무법인 확정 필요
     APPEARANCE_PAY_DAYS_BEFORE: int = 3  # 출석 요금을 기일·조사일 며칠 전까지 내야 하는지({{출석요금_납부기한}})
     SUSPECT_INTERVIEW_INCLUDED: int = 1  # 피의사건 '수사단계 출석 변호'에 포함된 피의자신문 참여 횟수({{신문참여_횟수}})

@@ -59,7 +59,7 @@ export default function ServiceOrder({ service: s }: { service: Service }) {
               <table>
                 <thead><tr><th></th><th>공급가액</th><th>부가세</th><th>총액</th></tr></thead>
                 <tbody>
-                  {[...options.map((o) => ({ label: o.label, amount: o.amount })), ...(s.addons ?? []).flatMap((a) => a.options.map((o) => ({ label: a.options.length === 1 ? `${a.label}(${a.per})` : `${a.label} ${o.label}`, amount: o.amount })))].map((r) => {
+                  {[...options.map((o) => ({ label: o.label, amount: o.amount })), ...(s.addons ?? []).flatMap((a) => a.options.map((o) => ({ label: a.options.length === 1 ? `${a.label}(${a.per})` : `${a.label}(${o.label})`, amount: o.amount })))].map((r) => {
                     const supply = Math.round((r.amount * 10) / 11);
                     return <tr key={r.label}><td>{r.label}</td><td className="num">{supply.toLocaleString('ko-KR')}</td><td className="num">{(r.amount - supply).toLocaleString('ko-KR')}</td><td className="num">{r.amount.toLocaleString('ko-KR')}</td></tr>;
                   })}
