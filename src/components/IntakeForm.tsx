@@ -59,9 +59,10 @@ const SELF_ONLY_KEYS = new Set(['filing_method', 'send_method']);
 export default function IntakeForm({ service, parentId, initialTrack }: { service: Service; parentId?: number; initialTrack?: string }) {
   const key = `intake:${service.slug}${parentId ? `:from${parentId}` : ''}`;
   const questions = questionsFor(service.slug);
+  // 지금 답하는 질문(여기까지 진행). 뒤 질문도 흐리게 미리 보이고, 앞 질문은 펼친 채 그 자리에서 고친다
   const [qIdx, setQIdx] = useState(0);
-  // 답한 질문은 한 줄로 접힌다 — 눌러서 다시 펼친 묶음
-  const [openIdx, setOpenIdx] = useState<number | null>(null);
+  // 사용자가 직접 뒤 질문을 눌러 옮겨 간 경우에는 자동 스크롤·자동 커서를 하지 않는다
+  const jumped = useRef(false);
   const [sheet, setSheet] = useState(false);
   const router = useRouter();
   const { user, ready } = useAuth();
@@ -250,10 +251,11 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   const pct = Math.round((items.filter((k, i) => i < qi || (i === qi && itemOk(k) && k === '@facts')).length / items.length) * 100);
   const canNext =
     step === 0 ? d.clientName.trim().length >= 2 && digits(d.phone).length >= 10 && (isQuote || !!track) && screenOk
-    : step === 1 ? qi === items.length - 1 && items.every(itemOk)
+    : step === 1 ? items.every(itemOk)
     : true;
   useEffect(() => {
     if (step !== 1 || qi === 0) return;
+    if (jumped.current) { jumped.current = false; return; }
     const el = document.querySelector<HTMLElement>(`[data-qi="${qi}"]`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     // 다음 질문이 열리면 첫 입력칸에 바로 커서를 둔다(고르는 질문·날짜는 제외)
@@ -275,24 +277,13 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     const i = items.findIndex((id) => id === key || qsOf(id).some((q) => q.key === key));
     if (i < 0 || i > qi) return;
     setSheet(false);
-    if (i < qi) setOpenIdx(i);
     setTimeout(() => document.querySelector(`[data-qi="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
   };
-  const allDone = step === 1 && qi === items.length - 1 && items.every(itemOk);
-  const advance = (from: number) => { setOpenIdx(null); setQIdx((cur) => Math.max(cur, from + 1)); };
+  const allDone = step === 1 && items.every(itemOk);
+  const advance = (from: number) => setQIdx((cur) => Math.min(Math.max(cur, from + 1), items.length - 1));
+  const hasAnswer = (id: string) => id === '@amount' ? !!digits(d.amount) : id === '@facts' ? !!d.facts.trim() : qsOf(id).some((q) => !!d.answers[q.key]);
   const groupTitle = (id: string) => id.replace(/#\d+$/, '').split(':').slice(2).join(':');
-  const titleOf = (id: string) =>
-    id === '@amount' ? '청구 금액' : id === '@facts' ? '추가로 알릴 내용'
-    : id.startsWith('pg:') && !id.startsWith('pg:crime') ? groupTitle(id)
-    : (qsOf(id)[0]?.summary ?? qsOf(id)[0]?.label ?? '');
   const fmtDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${+v.slice(0, 4)}년 ${+v.slice(5, 7)}월 ${+v.slice(8)}일` : v;
-  const answerOf = (id: string) => {
-    const clean = (v: string) => v.split(', ').filter((x) => x && x !== '기타: ').map((x) => fmtDate(x.replace(/^기타: /, ''))).join(' · ');
-    const t = id === '@amount' ? (digits(d.amount) ? koreanMoney(Number(digits(d.amount))) : '')
-      : id === '@facts' ? d.facts.trim()
-      : qsOf(id).map((q) => { const v = d.answers[q.key] ?? ''; return q.type === 'money' && digits(v) ? koreanMoney(Number(digits(v))) : clean(v); }).filter(Boolean).join(' · ');
-    return t || '건너뜀';
-  };
   const consentOk = requiredOk(consentItems, agreeIn) && (isQuote || consentsOk(consents));
   const setAnswer = (k: string, v: string) => setD({ ...d, answers: { ...d.answers, [k]: v } });
 
@@ -318,7 +309,8 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
       <form key={step} className={`intake-step${step === 1 ? ' q-flow' : ''}`} onSubmit={(e) => {
         e.preventDefault();
         // 사건 내용 단계에서 Enter: 지금 질문이 끝났으면 다음 질문을 연다
-        if (step === 1 && qi < items.length - 1) { if (itemOk(items[qi])) advance(qi); return; }
+        // (다 채웠으면 '다음 단계로'가 바로 넘어간다 — 뒤 질문을 눌러 건너뛰며 답한 경우)
+        if (step === 1 && !canNext && qi < items.length - 1) { if (itemOk(items[qi])) advance(qi); return; }
         if (canNext && step < STEPS.length - 1) go(step + 1);
       }}>
         {step === 0 && (
@@ -380,28 +372,31 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         {step === 1 && (
           <>
             <div className="q-progress"><span>{pct}%</span><div className="q-bar"><i style={{ width: `${pct}%` }} /></div></div>
-            {/* 답하면 다음 질문이 아래에 이어서 열리고 그쪽으로 스크롤된다(앞 답도 그 자리에서 고칠 수 있다) */}
-            {items.slice(0, qi + 1).map((id, i) => i < qi && i !== openIdx ? (
-              <button key={id} type="button" data-qi={i} className="q-line" onClick={() => setOpenIdx(i)}>
-                <Check size={14} className="q-line-ok" />
-                <span className="q-line-t">{titleOf(id)}</span>
-                <span className="q-line-a">{answerOf(id)}</span>
-                <span className="q-line-edit">수정</span>
-              </button>
-            ) : (
-              <section key={id} data-qi={i} className={`q-block${i === qi ? ' is-now' : ' is-open'}`}>
+            {/* 로에버식: 질문을 모두 세로로 보여 주되 지금 질문만 또렷하게, 뒤 질문은 흐리게. 답하면 다음 질문으로 스크롤된다.
+                앞 질문은 접지 않고 그 자리에서 고친다. 고르는 질문은 고르면, 입력하는 질문은 Enter 를 누르거나 칸에서 나가면 넘어간다. */}
+            {items.map((id, i) => (
+              <section
+                key={id}
+                data-qi={i}
+                className={`q-block${i === qi ? ' is-now' : i < qi ? ' is-done' : ' is-later'}`}
+                onFocusCapture={() => { if (i > qi) { jumped.current = true; setQIdx(i); } }}
+                onBlur={(e) => {
+                  if (i !== qi || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                  if (itemOk(id) && hasAnswer(id)) advance(i);
+                }}
+              >
                 {id.startsWith('pg:') && !id.startsWith('pg:crime') && <p className="q-group">{groupTitle(id)}{!id.endsWith('#0') && <span> (이어서)</span>}</p>}
                 {id === '@amount' && (
-                  <div className="field">
-                    <label htmlFor="am">청구 금액(소가)</label>
+                  <div className="field q-field">
+                    <div className="q-head"><label htmlFor="am">청구 금액(소가)</label><span className="hint q-hint">인지대·송달료 등 실비 계산에 사용합니다.</span></div>
                     <input id="am" value={d.amount} onChange={set('amount')} inputMode="numeric" placeholder="예: 5,000,000" required />
-                    <span className="hint">{digits(d.amount) ? <b className="money-read">{koreanMoney(Number(digits(d.amount)))}</b> : null}{digits(d.amount) ? ' · ' : ''}인지대·송달료 등 실비 계산에 사용합니다.</span>
+                    {digits(d.amount) ? <span className="hint"><b className="money-read">{koreanMoney(Number(digits(d.amount)))}</b></span> : null}
                   </div>
                 )}
                 {id === '@facts' && (
-                  <div className="field">
-                    <label htmlFor="fa">마지막으로, 변호사가 꼭 알아야 할 내용이 있나요?</label>
-                    <textarea id="fa" value={d.facts} onChange={set('facts')} placeholder="앞에서 답하지 못한 사정, 날짜순 경위, 걱정되는 점을 자유롭게 적어 주세요." maxLength={10000} />
+                  <div className="field q-field">
+                    <div className="q-head"><label htmlFor="fa">마지막으로, 변호사가 꼭 알아야 할 내용이 있나요?</label><span className="hint q-hint">앞에서 답하지 못한 사정, 날짜순 경위, 걱정되는 점을 자유롭게 적어 주세요.</span></div>
+                    <textarea id="fa" value={d.facts} onChange={set('facts')} placeholder="예: 3월에 빌려주고 6월까지 갚기로 했는데, 연락을 피하고 있어요." maxLength={10000} />
                     <span className="hint">10자 이상 · {d.facts.length.toLocaleString()} / 10,000자</span>
                   </div>
                 )}
@@ -412,8 +407,11 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
                       value={d.answers[q.key] ?? ''}
                       onChange={(v) => {
                         setAnswer(q.key, v);
-                        // 하나 고르는 질문은 고르면 바로 다음 질문을 연다(기타 직접 입력은 제외)
-                        if (!q.page && (q.type === 'choice' || q.type === 'select') && v && !v.startsWith('기타: ')) setTimeout(() => (i < qi ? setOpenIdx(null) : advance(i)), 180);
+                        // 하나 고르는 질문은 고르면 바로 다음 질문으로(기타 직접 입력은 제외). 묶음이면 묶음의 필수 질문을 다 답했을 때
+                        if (!(q.type === 'choice' || q.type === 'select') || !v || v.startsWith('기타: ')) return;
+                        const done = qsOf(id).every((x) => !x.required || answered(x, x.key === q.key ? v : d.answers[x.key]));
+                        const last = qsOf(id).filter((x) => x.type === 'choice' || x.type === 'select').at(-1)?.key === q.key;
+                        if (!q.page || (done && last)) setTimeout(() => advance(i), 220);
                       }}
                     />
                 {q.withUnits && service.unitCount && (
@@ -432,9 +430,6 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
                 ))}
                 {qsOf(id).some((q) => q.key === 'loss_amount') && Number(digits(d.answers.loss_amount ?? '')) > 200_000_000 && (
                   <p className="notice warn">피해 금액이 2억 원을 넘으면 정찰가로 진행하기 어렵습니다. <a href="/services/advanced" className="link">심화 사건 상담</a>으로 신청해 주세요.</p>
-                )}
-                {i !== qi && (
-                  <button type="button" className="btn btn-primary q-ok" disabled={!itemOk(id)} onClick={() => setOpenIdx(null)}>수정 완료</button>
                 )}
               </section>
             ))}
@@ -512,14 +507,8 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         <div className="form-actions">
           <button type="button" className="btn btn-ghost" disabled={step === 0 || !!busy} onClick={() => go(step - 1)}>이전</button>
           {step < STEPS.length - 1 ? (
-            // 사건 내용 단계: 지금 질문의 확인 버튼이 '이전'과 같은 줄에 있다가 답을 채우면 눌린다(Enter 도 같음, onSubmit 참고)
-            step === 1 && qi < items.length - 1 ? (
-              <button type="submit" className="btn btn-primary" disabled={!itemOk(items[qi])}>
-                {qsOf(items[qi]).some((q) => q.required) || items[qi] === '@amount' || qsOf(items[qi]).some((q) => d.answers[q.key]) ? '확인' : '건너뛰기'}
-              </button>
-            ) : (
-              <button type="submit" className="btn btn-primary" disabled={!canNext}>{step === 1 ? '다음 단계로' : '다음'}</button>
-            )
+            // 맨 아래 '다음' 하나 — 질문을 다 채우기 전에는 비활성
+            <button type="submit" className="btn btn-primary" disabled={!canNext}>{step === 1 ? '다음 단계로' : '다음'}</button>
           ) : !ready ? (
             <button type="button" className="btn btn-primary" disabled>결제하기</button>
           ) : !user ? (

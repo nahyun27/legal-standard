@@ -46,7 +46,7 @@ export default function IntakeQuestion({ q, value, onChange }: { q: Question; va
           return (
             <button key={o} type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={on} className={`opt-chip${on ? ' on' : ''}`}
               onClick={() => (multi ? toggle(o) : pickOne(o))}>
-              {multi && <span className="opt-box" aria-hidden="true">{on && <Check size={12} />}</span>}{o}
+              {multi ? <span className="opt-box" aria-hidden="true">{on && <Check size={12} />}</span> : <span className="opt-dot" aria-hidden="true" />}{o}
             </button>
           );
         })}
@@ -93,8 +93,11 @@ export default function IntakeQuestion({ q, value, onChange }: { q: Question; va
   const labelFor = ['choice', 'select', 'multi'].includes(q.type) ? undefined : id;
   return (
     <div className="field q-field">
-      <label id={`${id}-l`} htmlFor={labelFor}>{q.label}{q.required ? '' : ' (선택)'}</label>
-      {q.hint && <span className="hint q-hint">{q.hint}</span>}
+      {/* 질문과 안내는 색 박스 하나에(문진 화면), 선택지는 그 아래 한 줄씩 */}
+      <div className="q-head">
+        <label id={`${id}-l`} htmlFor={labelFor}>{q.label}{q.required ? '' : ' (선택)'}</label>
+        {q.hint && <span className="hint q-hint">{q.hint}</span>}
+      </div>
       {control}
       {unknownChip && <div className={`unknown-row${chipType ? ' with-chips' : ''}`}>{unknownChip}</div>}
     </div>
