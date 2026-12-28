@@ -16,7 +16,7 @@ interface Detail {
   claim_amount: number | null; units: number;
   intake: { client_name?: string; phone?: string; facts?: string; answers?: Record<string, string>; screening?: Record<string, string> };
   retainer: { required: boolean; signed_at: string | null; version: string | null } | null;
-  retainer_record: { version: string; signed_at: string; name: string; ip: string | null; sha256: string; contract?: string; address?: string; birth?: string } | null;
+  retainer_record: { version: string; signed_at: string; name: string; ip: string | null; sha256: string; contract?: string; address?: string; birth?: string; text?: string } | null;
   charges: Charge[];
   addons: { key: string; label: string; per: string; options: Record<string, number> }[];
   client: { id: number; name: string; phone: string; email: string | null } | null; source: string | null;
@@ -257,6 +257,12 @@ export default function AdminCaseDetail({ id }: { id: number }) {
                     : <span className="sub">미서명 (수임 확정 뒤 고객이 내 사건에서 서명합니다)</span>}
                 </p>
               )}
+              {c.retainer_record?.text && (
+                <details style={{ marginBottom: 12 }}>
+                  <summary>서명한 계약서 본문 보기</summary>
+                  <pre className="retainer-text" tabIndex={0}>{c.retainer_record.text}</pre>
+                </details>
+              )}
               {c.charges.length > 0 && (
                 <table className="table compact" style={{ marginBottom: 12 }}>
                   <tbody>
@@ -282,7 +288,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
                     </select>
                     <select value={addonOpt} onChange={(e) => setAddonOpt(e.target.value)} disabled={!addonKey}>
                       <option value="">지역 선택</option>
-                      {Object.entries(c.addons.find((a) => a.key === addonKey)?.options ?? {}).map(([k, v]) => <option key={k} value={k}>{k} {won(v)} (VAT 별도)</option>)}
+                      {Object.entries(c.addons.find((a) => a.key === addonKey)?.options ?? {}).map(([k, v]) => <option key={k} value={k}>{k} {won(v)} (부가세 포함)</option>)}
                     </select>
                   </div>
                   <div className="field" style={{ marginTop: 10 }}>

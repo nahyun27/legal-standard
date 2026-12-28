@@ -72,6 +72,15 @@ def test_retainer_must_be_signed_before_approval(client, db):
     assert stale.status_code == 409
     ok = client.post(f"/api/v1/cases/{c['id']}/retainer", json={"name": INTAKE["client_name"], "agree": True, "agree_privacy": True, "address": "서울시 가상구 예시로 1", "birth": "1990-01-01", "sha256": doc["sha256"]})
     assert ok.status_code == 200 and ok.json()["retainer"]["signed_at"]
+    # 서명 뒤 다시 열면 서명한 본문 그대로(입력한 주소·생년월일 포함) — 문안이 바뀌어도 같다
+    from app.core.config import settings
+    settings.RETAINER_VERSION, old = "2099-01-01", settings.RETAINER_VERSION
+    try:
+        after = client.get(f"/api/v1/cases/{c['id']}/retainer").json()
+    finally:
+        settings.RETAINER_VERSION = old
+    assert after["version"] == doc["version"] and after["sha256"] == doc["sha256"]
+    assert "주소: 서울시 가상구 예시로 1" in after["text"] and "생년월일 또는 사업자등록번호: 1990-01-01" in after["text"] and "[전자서명]" in after["text"]
     rec = db.get(Case, c["id"]).retainer
     assert rec["text"] == doc["text"] and rec["address"] and rec["birth"] == "1990-01-01" and rec["contract"] == "K01"
 

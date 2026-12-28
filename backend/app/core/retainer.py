@@ -348,5 +348,13 @@ def retainer_text(c: Case, product: Product, owner: User | None = None, lawyer: 
     return "\n".join(L)
 
 
+def signed_view(record: dict) -> str:
+    """서명 기록의 본문에 서명할 때 입력한 주소·생년월일과 서명 내역을 채워 보여 준다(해시는 입력 전 본문 기준)."""
+    text = (record["text"]
+            .replace("주소: (서명할 때 입력)", f"주소: {record.get('address') or '—'}")
+            .replace("생년월일 또는 사업자등록번호: (서명할 때 입력)", f"생년월일 또는 사업자등록번호: {record.get('birth') or '—'}"))
+    return text + f"\n\n[전자서명] {record.get('name')} · {record.get('signed_at')} · 문안 {record.get('version')} · SHA-256 {record.get('sha256')}"
+
+
 def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()

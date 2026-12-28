@@ -281,6 +281,11 @@ def retainer_case(db: Session, case_id: int, user: User) -> tuple[Case, "Product
 @router.get("/cases/{case_id}/retainer")
 def get_retainer(case_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     c, product = retainer_case(db, case_id, user)
+    signed = c.retainer or {}
+    if signed.get("text"):
+        # 서명한 뒤에는 서명한 본문 그대로 — 그 뒤 문안 버전·담당변호사·실비가 바뀌어도 의뢰인이 서명한 계약서를 보여 준다
+        return {"version": signed["version"], "contract": signed.get("contract"), "text": retainer.signed_view(signed),
+                "sha256": signed["sha256"], "signed": signed}
     text = retainer_doc(db, c, product)
     return {"version": settings.RETAINER_VERSION, "contract": retainer.contract_code(product), "text": text,
             "sha256": retainer.digest(text), "signed": c.retainer}
