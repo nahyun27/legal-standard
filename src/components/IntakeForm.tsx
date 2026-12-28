@@ -436,11 +436,6 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
                 {i !== qi && (
                   <button type="button" className="btn btn-primary q-ok" disabled={!itemOk(id)} onClick={() => setOpenIdx(null)}>수정 완료</button>
                 )}
-                {i === qi && i < items.length - 1 && (id.startsWith('@') || !qsOf(id).every((q) => !q.page && (q.type === 'choice' || q.type === 'select'))) && (
-                  <button type="button" className="btn btn-primary q-ok" disabled={!itemOk(id)} onClick={() => advance(i)}>
-                    {qsOf(id).some((q) => q.required) || id === '@amount' ? '확인' : itemOk(id) && qsOf(id).some((q) => d.answers[q.key]) ? '확인' : '건너뛰기'}
-                  </button>
-                )}
               </section>
             ))}
           </>
@@ -517,7 +512,14 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         <div className="form-actions">
           <button type="button" className="btn btn-ghost" disabled={step === 0 || !!busy} onClick={() => go(step - 1)}>이전</button>
           {step < STEPS.length - 1 ? (
-            (step !== 1 || canNext) && <button type="submit" className="btn btn-primary" disabled={!canNext}>{step === 1 ? '다음 단계로' : '다음'}</button>
+            // 사건 내용 단계: 지금 질문의 확인 버튼이 '이전'과 같은 줄에 있다가 답을 채우면 눌린다(Enter 도 같음, onSubmit 참고)
+            step === 1 && qi < items.length - 1 ? (
+              <button type="submit" className="btn btn-primary" disabled={!itemOk(items[qi])}>
+                {qsOf(items[qi]).some((q) => q.required) || items[qi] === '@amount' || qsOf(items[qi]).some((q) => d.answers[q.key]) ? '확인' : '건너뛰기'}
+              </button>
+            ) : (
+              <button type="submit" className="btn btn-primary" disabled={!canNext}>{step === 1 ? '다음 단계로' : '다음'}</button>
+            )
           ) : !ready ? (
             <button type="button" className="btn btn-primary" disabled>결제하기</button>
           ) : !user ? (

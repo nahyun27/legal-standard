@@ -183,10 +183,8 @@ body::before {
   border-bottom: 1px solid rgba(20, 36, 74, .06);
 }
 .header.scrolled { background: rgba(255, 255, 255, .78); }
-.mega-panel {
-  background: rgba(255, 255, 255, .82); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
-  border-top: 1px solid rgba(255, 255, 255, .7);
-}
+/* 메뉴 펼침은 뒤 글씨가 비치지 않게 불투명 흰색 */
+.mega-panel { background: #fff; border-top: 1px solid rgba(20, 36, 74, .06); }
 /* 가격표·문진 카드처럼 읽을 게 많은 곳은 조금 더 불투명하게 */
 .price-panel-tag, .intake-card, .price-panel, .sum-list { --glass: rgba(255, 255, 255, .86); }
 .intake-card, .price-panel { background: var(--glass); }

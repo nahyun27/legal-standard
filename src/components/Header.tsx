@@ -21,6 +21,8 @@ const NAV = [
 export default function Header() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  // 펼침 메뉴에서 무언가를 누르면 닫고, 마우스가 메뉴 밖으로 나갔다 다시 오면 다시 펼친다
+  const [megaClosed, setMegaClosed] = useState(false);
   const pathname = usePathname();
   const { user, ready } = useAuth();
   useEffect(() => setOpen(false), [pathname]);
@@ -42,7 +44,17 @@ export default function Header() {
         <nav className={`nav${open ? ' open' : ''}`}>
           {NAV.map((n) =>
             n.href === '/services' ? (
-              <div key={n.href} className="nav-mega">
+              <div
+                key={n.href}
+                className={`nav-mega${megaClosed ? ' closed' : ''}`}
+                onMouseLeave={() => setMegaClosed(false)}
+                onFocus={() => setMegaClosed(false)}
+                onClick={(e) => {
+                  if (!(e.target as HTMLElement).closest('a')) return;
+                  setMegaClosed(true);
+                  (document.activeElement as HTMLElement | null)?.blur();
+                }}
+              >
                 <Link href={n.href} aria-current={pathname.startsWith(n.href) ? 'page' : undefined} aria-haspopup="true">
                   {n.label}
                 </Link>

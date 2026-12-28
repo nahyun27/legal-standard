@@ -1615,6 +1615,7 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
   opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .18s, transform .18s, visibility .18s;
 }
 .nav-mega:hover .mega-panel, .nav-mega:focus-within .mega-panel { opacity: 1; visibility: visible; transform: none; }
+.nav-mega.closed:hover .mega-panel, .nav-mega.closed:focus-within .mega-panel, .nav-mega.closed .mega-panel { opacity: 0; visibility: hidden; transform: translateY(-4px); }
 .mega-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; padding: 26px 24px 30px; }
 .mega-area { display: inline-block; font-size: var(--fs-md); font-weight: 700; color: var(--ink); margin-bottom: 10px; }
 .mega-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -1677,14 +1678,15 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .q-flow .q-progress span { font-size: var(--fs-cap); font-weight: 700; color: var(--muted); white-space: nowrap; }
 .q-flow .q-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .q-flow .q-bar i { display: block; height: 100%; background: var(--sky, var(--primary-700)); transition: width .35s var(--ease-out, ease); }
-.q-block { padding: 26px 0; border-bottom: 1px solid var(--line); animation: qRise .4s var(--ease-out, ease) both; scroll-margin-top: 140px; }
+.q-block { padding: 36px 0; border-bottom: 1px solid var(--line); animation: qRise .4s var(--ease-out, ease) both; scroll-margin-top: 140px; }
 .q-block:last-child { border-bottom: 0; }
 .q-block.is-done { opacity: .62; transition: opacity .2s; }
 .q-block.is-done:hover, .q-block.is-done:focus-within { opacity: 1; }
 .q-block .field { margin-bottom: 0; }
-.q-block .field > label { font-size: var(--fs-lg); font-weight: 700; line-height: 1.45; margin-bottom: 12px; display: block; }
+.q-block .field > label { font-size: var(--fs-lg); font-weight: 700; line-height: 1.45; margin-bottom: 16px; display: block; }
 .q-block.is-done .field > label { font-size: var(--fs-body); }
-.q-block > div + div { margin-top: 24px; }
+/* 한 묶음 안의 문항 사이도 넉넉히 띄워 빽빽하지 않게 */
+.q-block > div + div { margin-top: 44px; }
 .q-block > div + div .field > label, .q-block .field + .field > label { font-size: var(--fs-body); }
 .q-block .hint { display: block; font-size: var(--fs-sm); line-height: 1.65; color: var(--ink-soft); margin-top: 8px; }
 .q-block .field > label + .hint { margin: -4px 0 14px; }
