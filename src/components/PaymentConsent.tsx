@@ -26,14 +26,7 @@ export default function PaymentConsent({ value, onChange, method, onMethod, serv
   const all = keys.every((k) => value[k]);
   return (
     <div className="pay-box">
-      <div className="pay-methods" role="radiogroup" aria-label="결제수단">
-        {PAY_METHODS.map((m) => (
-          <button key={m.value} type="button" role="radio" aria-checked={method === m.value} className={method === m.value ? 'on' : ''} onClick={() => onMethod(m.value)}>
-            {m.label}
-          </button>
-        ))}
-      </div>
-      <div className="consents" style={{ margin: '12px 0 0' }}>
+      <div className="consents" style={{ margin: 0 }}>
         <label className="consent consent-all">
           <input type="checkbox" checked={all} onChange={(e) => onChange({ ...value, ...Object.fromEntries(keys.map((k) => [k, e.target.checked])) })} />
           <span>업무범위와 실비 안내를 모두 확인했습니다</span>
@@ -56,6 +49,15 @@ export default function PaymentConsent({ value, onChange, method, onMethod, serv
           </label>
         </div>
       )}
+      {/* 결제수단은 동의를 다 본 뒤 결제 버튼 바로 위에서 고른다 */}
+      <p className="pay-methods-label">결제수단</p>
+      <div className="pay-methods" role="radiogroup" aria-label="결제수단">
+        {PAY_METHODS.map((m) => (
+          <button key={m.value} type="button" role="radio" aria-checked={method === m.value} className={method === m.value ? 'on' : ''} onClick={() => onMethod(m.value)}>
+            {m.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

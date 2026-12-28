@@ -250,6 +250,11 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     : qsOf(k).every((q) => !q.required || answered(q, d.answers[q.key]));
   // 진행률: 앞 답에 따라 질문이 늘고 줄어도 덜 흔들리게 %로 보여 준다
   const pct = Math.round((items.filter((k, i) => i < qi || (i === qi && itemOk(k) && k === '@facts')).length / items.length) * 100);
+  // 1단계에서 '다음'이 안 눌리는 이유 — 무엇을 얼마나 채워야 하는지 버튼 옆에 적는다
+  const need0 = d.clientName.trim().length < 2 ? '의뢰인 성명을 2자 이상 적어 주세요'
+    : digits(d.phone).length < 10 ? '연락처를 숫자 10자리 이상 적어 주세요'
+    : !isQuote && !track ? '진행 방식을 골라 주세요'
+    : !screenOk ? (service.screenQuestions?.some((q) => !screenAnswers[q.key]) ? '정찰가 조건 확인에 모두 답해 주세요' : '조건에 맞지 않아 정찰가로 진행할 수 없어요') : '';
   const canNext =
     step === 0 ? d.clientName.trim().length >= 2 && digits(d.phone).length >= 10 && (isQuote || !!track) && screenOk
     : step === 1 ? items.every(itemOk)
@@ -558,6 +563,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
           {step < STEPS.length - 1 ? (
             // 맨 아래 '다음' 하나 — 질문을 다 채우기 전에는 비활성. 무엇이 남았는지 옆에 보여 주고, 누르면 그 질문으로 간다
             <span className="next-wrap">
+              {step === 0 && !canNext && <span className="next-why">{need0}</span>}
               {step === 1 && !canNext && items.findIndex((k) => !itemOk(k)) >= 0 && (
                 <button type="button" className="next-missing" onClick={() => showQ(items.findIndex((k) => !itemOk(k)))}>
                   아직 답하지 않은 질문이 {items.filter((k) => !itemOk(k)).length}개 있어요 →
