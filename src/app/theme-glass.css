@@ -674,3 +674,18 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
   .q-head { padding: 18px 18px; border-radius: 14px; }
   .q-flow .opt-chips > .opt-chip { min-height: 52px; padding: 12px 16px; font-size: var(--fs-md); }
 }
+/* PC 에서는 오른쪽 사이드바에 같은 단계 표시(눌러서 돌아가기 포함)가 있으니 위쪽 단계 띠를 숨긴다 — 질문이 띠에 가리지도 않는다 */
+@media (min-width: 901px) { .intake-band { display: none; } }
+.next-wrap { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.next-missing { border: 0; background: none; padding: 4px 0; font: inherit; font-size: var(--fs-sm); color: var(--primary-600); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 560px) { .next-wrap { flex: 1; } .next-wrap .btn { width: 100%; } .next-missing { width: 100%; text-align: right; } }
+/* 요약 줄을 눌러 고치러 온 질문은 잠깐 테두리로 표시 */
+.q-flow .q-block.is-flash .q-head { box-shadow: 0 0 0 3px rgba(58, 100, 194, .45); }
+/* 문진(PC): 화면을 고정하고 설문 쪽만 스크롤 — 헤더·사이드바는 제자리, 푸터는 숨김(문진 페이지는 검색 제외, 법인 정보는 다른 페이지 푸터에 있음) */
+@media (min-width: 961px) {
+  body:has(.intake-layout) { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+  body:has(.intake-layout) > .header { flex: none; }
+  body:has(.intake-layout) > main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  body:has(.intake-layout) > .footer { display: none; }
+  .intake-layout > aside.price-panel { top: 20px; max-height: calc(100dvh - 64px - 40px); }
+}

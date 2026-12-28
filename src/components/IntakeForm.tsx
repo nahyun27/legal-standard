@@ -222,7 +222,8 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   const step = d.step;
   // 사건 내용은 한 화면에 한 질문씩(토스처럼) — 청구 금액 → 문진 문항 → 마지막에 자유 서술
   // 같은 묶음(page)의 질문은 함께 보여 주되, 지금 보이는 질문이 4개를 넘으면 나눈다. 안내 확인(ack_)은 한 묶음으로 모은다.
-  const GROUP_MAX = 4;
+  // 한 번에 한 질문씩(2026-12-28 요청 — 여러 개를 한 덩어리로 두면 아래 질문은 손으로 내려야 한다). 피해 유형·피해 금액만 함께
+  const GROUP_MAX = 1;
   const groupOf = (q: Question) => q.page ?? (q.key.startsWith('ack_') ? '0:안내 확인' : undefined);
   const items: string[] = [...(service.claimRequired ? ['@amount'] : [])];
   const groups = new Map<string, Question[]>();
@@ -245,7 +246,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   const qi = Math.min(qIdx, items.length - 1);
   const itemOk = (k: string) =>
     k === '@amount' ? !!digits(d.amount)
-    : k === '@facts' ? d.facts.trim().length >= 10
+    : k === '@facts' ? true // 마지막 자유 서술은 선택(앞 질문으로 충분하면 비워도 된다)
     : qsOf(k).every((q) => !q.required || answered(q, d.answers[q.key]));
   // 진행률: 앞 답에 따라 질문이 늘고 줄어도 덜 흔들리게 %로 보여 준다
   const pct = Math.round((items.filter((k, i) => i < qi || (i === qi && itemOk(k) && k === '@facts')).length / items.length) * 100);
@@ -253,17 +254,45 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
     step === 0 ? d.clientName.trim().length >= 2 && digits(d.phone).length >= 10 && (isQuote || !!track) && screenOk
     : step === 1 ? items.every(itemOk)
     : true;
+  // i번째 질문으로: 위쪽 고정 띠(헤더·모바일 단계 띠)에 가리지 않는 자리로 스크롤하고, 입력칸이면 바로 커서를 둔다(날짜는 제외)
+  // force: 요약 줄을 눌러 고치러 온 경우 — 답이 있어도 그 칸(고르는 질문이면 고른 버튼)에 커서를 두고 잠깐 강조한다
+  const showQ = (i: number, force = false) => {
+    const el = document.querySelector<HTMLElement>(`[data-qi="${i}"]`);
+    if (!el) return;
+    const f = el.querySelector<HTMLElement>('input:not([type=date]):not([disabled]), textarea:not([disabled])')
+      ?? (force ? el.querySelector<HTMLElement>('.opt-chip.on, .opt-chip, input, select') : null);
+    if (f && (force || !(f as HTMLInputElement).value)) f.focus({ preventScroll: true });
+    else if (document.activeElement instanceof HTMLElement && document.activeElement.closest('[data-qi]')) document.activeElement.blur();
+    // PC 에서는 헤더·사이드바를 고정하고 본문(main)만 스크롤한다(CSS) — 그때는 main 을, 아니면 창을 스크롤한다
+    const main = el.closest('main');
+    const inMain = !!main && getComputedStyle(main).overflowY === 'auto';
+    const band = document.querySelector<HTMLElement>('.intake-band');
+    const header = document.querySelector<HTMLElement>('.header');
+    const covered = inMain ? 0 : band && getComputedStyle(band).display !== 'none'
+      ? (parseFloat(getComputedStyle(band).top) || 0) + band.offsetHeight
+      : header?.offsetHeight ?? 72;
+    const viewH = inMain ? main!.clientHeight : window.innerHeight;
+    const y = el.getBoundingClientRect().top - (inMain ? main!.getBoundingClientRect().top - main!.scrollTop : -window.scrollY)
+      - Math.max(covered + 32, viewH * 0.22);
+    (inMain ? main! : window).scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    if (force) { el.classList.add('is-flash'); setTimeout(() => el.classList.remove('is-flash'), 1400); }
+  };
+  // 저장해 둔 답을 불러왔으면(새로고침·로그인 다녀옴) 아직 답하지 않은 첫 질문부터 이어서
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!loaded || resumed.current || step !== 1) return;
+    resumed.current = true;
+    const k = items.findIndex((id) => !hasAnswer(id));
+    const to = k < 0 ? items.length - 1 : k;
+    if (to > 0) { jumped.current = true; setQIdx(to); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, step]);
   useEffect(() => {
     if (step !== 1 || qi === 0) return;
     if (jumped.current) { jumped.current = false; return; }
-    const el = document.querySelector<HTMLElement>(`[data-qi="${qi}"]`);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    // 다음 질문이 열리면 첫 입력칸에 바로 커서를 둔다(고르는 질문·날짜는 제외)
-    const t = setTimeout(() => {
-      const f = el?.querySelector<HTMLElement>('input:not([type=date]):not([disabled]), textarea:not([disabled])');
-      if (f && !(f as HTMLInputElement).value) f.focus({ preventScroll: true });
-    }, 350);
+    const t = setTimeout(() => showQ(qi), 30);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qi, step]);
   const curKey = step === 1 ? (qsOf(items[qi])[0]?.key ?? items[qi]) : '';
   const curAnswer = d.answers[curKey] ?? '';
@@ -273,11 +302,24 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
   }, [curKey, curAnswer]);
   // 요약 줄을 누르면 그 질문으로 가서 펼친다
   const jumpTo = (key: string) => {
-    if (step !== 1) return;
+    if (step !== 1) { setSheet(false); go(1); setTimeout(() => jumpTo2(key), 120); return; }
+    jumpTo2(key);
+  };
+  const jumpTo2 = (key: string) => {
     const i = items.findIndex((id) => id === key || qsOf(id).some((q) => q.key === key));
-    if (i < 0 || i > qi) return;
+    if (i < 0) return;
     setSheet(false);
-    setTimeout(() => document.querySelector(`[data-qi="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    setTimeout(() => showQ(i, true), 60);
+  };
+  // 당사자 정보(1단계) 줄을 누르면 1단계로 돌아가 그 칸으로
+  const jumpFirst = (sel: string) => {
+    setSheet(false);
+    if (step !== 0) go(0);
+    setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(sel);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el?.focus({ preventScroll: true });
+    }, 80);
   };
   const allDone = step === 1 && items.every(itemOk);
   const advance = (from: number) => setQIdx((cur) => Math.min(Math.max(cur, from + 1), items.length - 1));
@@ -309,8 +351,15 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
       <form key={step} className={`intake-step${step === 1 ? ' q-flow' : ''}`} onSubmit={(e) => {
         e.preventDefault();
         // 사건 내용 단계에서 Enter: 지금 질문이 끝났으면 다음 질문을 연다
-        // (다 채웠으면 '다음 단계로'가 바로 넘어간다 — 뒤 질문을 눌러 건너뛰며 답한 경우)
-        if (step === 1 && !canNext && qi < items.length - 1) { if (itemOk(items[qi])) advance(qi); return; }
+        // 사건 내용: 입력칸에서 Enter 면 그 질문 다음으로(앞 질문을 고치던 중이면 바로 다음 질문으로 옮겨 간다)
+        if (step === 1) {
+          const at = (document.activeElement as HTMLElement | null)?.closest('[data-qi]')?.getAttribute('data-qi');
+          const i = at == null ? -1 : Number(at);
+          if (i >= 0 && i < items.length - 1) {
+            if (itemOk(items[i])) { if (i >= qi) advance(i); else showQ(i + 1); }
+            return;
+          }
+        }
         if (canNext && step < STEPS.length - 1) go(step + 1);
       }}>
         {step === 0 && (
@@ -385,7 +434,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
                   if (itemOk(id) && hasAnswer(id)) advance(i);
                 }}
               >
-                {id.startsWith('pg:') && !id.startsWith('pg:crime') && <p className="q-group">{groupTitle(id)}{!id.endsWith('#0') && <span> (이어서)</span>}</p>}
+                {id.startsWith('pg:') && !id.startsWith('pg:crime') && id.endsWith('#0') && <p className="q-group">{groupTitle(id)}</p>}
                 {id === '@amount' && (
                   <div className="field q-field">
                     <div className="q-head"><label htmlFor="am">청구 금액(소가)</label><span className="hint q-hint">인지대·송달료 등 실비 계산에 사용합니다.</span></div>
@@ -395,9 +444,9 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
                 )}
                 {id === '@facts' && (
                   <div className="field q-field">
-                    <div className="q-head"><label htmlFor="fa">마지막으로, 변호사가 꼭 알아야 할 내용이 있나요?</label><span className="hint q-hint">앞에서 답하지 못한 사정, 날짜순 경위, 걱정되는 점을 자유롭게 적어 주세요.</span></div>
+                    <div className="q-head"><label htmlFor="fa">마지막으로, 변호사가 꼭 알아야 할 내용이 있나요? (선택)</label><span className="hint q-hint">앞에서 답하지 못한 사정, 날짜순 경위, 걱정되는 점을 자유롭게 적어 주세요.</span></div>
                     <textarea id="fa" value={d.facts} onChange={set('facts')} placeholder="예: 3월에 빌려주고 6월까지 갚기로 했는데, 연락을 피하고 있어요." maxLength={10000} />
-                    <span className="hint">10자 이상 · {d.facts.length.toLocaleString()} / 10,000자</span>
+                    <span className="hint">{d.facts.length.toLocaleString()} / 10,000자</span>
                   </div>
                 )}
                 {qsOf(id).map((q) => (
@@ -409,15 +458,15 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
                         setAnswer(q.key, v);
                         // 하나 고르는 질문은 고르면 바로 다음 질문으로(기타 직접 입력은 제외). 묶음이면 묶음의 필수 질문을 다 답했을 때
                         if (!(q.type === 'choice' || q.type === 'select') || !v || v.startsWith('기타: ')) return;
+                        if (q.withUnits) return; // 개수 고르기가 붙은 질문은 개수를 고르거나 Enter 로 넘어간다
                         const done = qsOf(id).every((x) => !x.required || answered(x, x.key === q.key ? v : d.answers[x.key]));
-                        const last = qsOf(id).filter((x) => x.type === 'choice' || x.type === 'select').at(-1)?.key === q.key;
-                        if (!q.page || (done && last)) setTimeout(() => advance(i), 220);
+                        if (done) setTimeout(() => (i >= qi ? advance(i) : showQ(i + 1)), 220);
                       }}
                     />
                 {q.withUnits && service.unitCount && (
               <div className="field">
                 <label htmlFor="un">{service.unitCount.label} 수</label>
-                <select id="un" value={units} onChange={(e) => { const n = Number(e.target.value); setD((cur) => ({ ...cur, units: n })); }}>
+                <select id="un" value={units} onChange={(e) => { const n = Number(e.target.value); setD((cur) => ({ ...cur, units: n })); if (itemOk(id)) setTimeout(() => (i >= qi ? advance(i) : showQ(i + 1)), 220); }}>
                   {Array.from({ length: service.unitCount.max }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}개</option>)}
                 </select>
                 <span className="hint">
@@ -507,8 +556,15 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         <div className="form-actions">
           <button type="button" className="btn btn-ghost" disabled={step === 0 || !!busy} onClick={() => go(step - 1)}>이전</button>
           {step < STEPS.length - 1 ? (
-            // 맨 아래 '다음' 하나 — 질문을 다 채우기 전에는 비활성
-            <button type="submit" className="btn btn-primary" disabled={!canNext}>{step === 1 ? '다음 단계로' : '다음'}</button>
+            // 맨 아래 '다음' 하나 — 질문을 다 채우기 전에는 비활성. 무엇이 남았는지 옆에 보여 주고, 누르면 그 질문으로 간다
+            <span className="next-wrap">
+              {step === 1 && !canNext && items.findIndex((k) => !itemOk(k)) >= 0 && (
+                <button type="button" className="next-missing" onClick={() => showQ(items.findIndex((k) => !itemOk(k)))}>
+                  아직 답하지 않은 질문이 {items.filter((k) => !itemOk(k)).length}개 있어요 →
+                </button>
+              )}
+              <button type="submit" className="btn btn-primary" disabled={!canNext}>{step === 1 ? '다음 단계로' : '다음'}</button>
+            </span>
           ) : !ready ? (
             <button type="button" className="btn btn-primary" disabled>결제하기</button>
           ) : !user ? (
@@ -552,17 +608,17 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
             );
           })}
         </ol>
-        <span className="eyebrow" style={{ marginBottom: 0 }}>실시간 요약</span>{step === 1 && <span className="sum-tip">줄을 누르면 그 질문으로 가서 고칠 수 있어요</span>}
+        <span className="eyebrow" style={{ marginBottom: 0 }}>실시간 요약</span><span className="sum-tip">줄을 누르면 그 질문으로 가서 고칠 수 있어요</span>
         <dl className="sum-list live-sum" ref={sumRef}>
-          {options.length > 1 && <div><dt>{optionTitle(service)}</dt><dd>{track?.label ?? '—'}</dd></div>}
+          {options.length > 1 && <div className="can-jump" role="button" tabIndex={0} onClick={() => jumpFirst('.track-pick [aria-checked="true"]')} onKeyDown={(e) => { if (e.key === 'Enter') jumpFirst('.track-pick [aria-checked="true"]'); }}><dt>{optionTitle(service)}</dt><dd>{track?.label ?? '—'}</dd></div>}
           {service.unitCount && <div><dt>{service.unitCount.label}</dt><dd>{units}개</dd></div>}
-          <div><dt>의뢰인</dt><dd>{d.clientName || '—'}</dd></div>
-          <div><dt>상대방</dt><dd>{d.opponent || '—'}</dd></div>
-          {(service.claimRequired || d.amount) && <div data-k="@amount" className={step === 1 ? 'can-jump' : ''} onClick={() => jumpTo('@amount')}><dt>청구 금액</dt><dd>{digits(d.amount) ? koreanMoney(Number(digits(d.amount))) : '—'}</dd></div>}
+          <div className="can-jump" role="button" tabIndex={0} onClick={() => jumpFirst('#cn')} onKeyDown={(e) => { if (e.key === 'Enter') jumpFirst('#cn'); }}><dt>의뢰인</dt><dd>{d.clientName || '—'}</dd></div>
+          <div className="can-jump" role="button" tabIndex={0} onClick={() => jumpFirst('#op')} onKeyDown={(e) => { if (e.key === 'Enter') jumpFirst('#op'); }}><dt>상대방</dt><dd>{d.opponent || '—'}</dd></div>
+          {(service.claimRequired || d.amount) && <div data-k="@amount" className="can-jump" role="button" tabIndex={0} onClick={() => jumpTo('@amount')} onKeyDown={(e) => { if (e.key === 'Enter') jumpTo('@amount'); }}><dt>청구 금액</dt><dd>{digits(d.amount) ? koreanMoney(Number(digits(d.amount))) : '—'}</dd></div>}
           {visibleQs.filter((q) => answered(q, d.answers[q.key])).map((q) => (
             // 새로 답한 줄은 미끄러져 들어오고, 답이 바뀌면 값이 한 번 반짝인다(key 를 값으로)
-            <div key={q.key} className={`${step === 1 && qsOf(items[qi]).some((x) => x.key === q.key) ? 'is-cur' : ''}${step === 1 ? ' can-jump' : ''}`} data-k={q.key}
-              role={step === 1 ? 'button' : undefined} tabIndex={step === 1 ? 0 : undefined} title={step === 1 ? '눌러서 고치기' : undefined}
+            <div key={q.key} className={`${step === 1 && qsOf(items[qi]).some((x) => x.key === q.key) ? 'is-cur' : ''} can-jump`} data-k={q.key}
+              role="button" tabIndex={0} title="눌러서 고치기"
               onClick={() => jumpTo(q.key)} onKeyDown={(e) => { if (e.key === 'Enter') jumpTo(q.key); }}>
               <dt>{q.summary ?? q.label}</dt><dd key={d.answers[q.key]}>{d.answers[q.key].split(', ').filter((v) => v && v !== '기타:' && v !== '기타: ').map((v) => fmtDate(v.replace(/^기타: /, ''))).join(' · ')}</dd>
             </div>
