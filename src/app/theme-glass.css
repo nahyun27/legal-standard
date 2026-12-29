@@ -695,3 +695,14 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .intake-agree .consent-detail, .consent-detail { width: auto; max-width: 100%; margin: 0 0 10px; box-sizing: border-box; }
 .consent-detail .legal-table { width: 100%; }
 .pay-methods-label { margin: 18px 0 8px; font-size: var(--fs-md); font-weight: 700; color: var(--ink); }
+/* 문진(PC): 설문을 카드 상자에 가두지 않고 왼쪽 영역 전체를 쓴다. 마지막 버튼 아래 큰 빈칸(스크롤 여유 40vh)도 줄인다 */
+@media (min-width: 961px) {
+  .intake-layout > .intake-card.card { border: 0; box-shadow: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; padding: 8px 8px 0 0; }
+  .intake-layout .q-flow { padding-bottom: 8vh; }
+  .intake-layout.detail-page { padding-bottom: 40px; }
+}
+
+/* 예시 서면: 한 번에 승인할 건 고르는 칸 */
+.admin-table th.ex-pick, .admin-table td.ex-pick { width: 36px; padding-right: 0; }
+.ex-pick input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--primary-600); cursor: pointer; }
+.ex-pick input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .35; }

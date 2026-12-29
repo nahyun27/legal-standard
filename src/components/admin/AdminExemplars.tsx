@@ -20,8 +20,10 @@ interface AiBatch { ai_enabled: boolean; pending: number; done: number; waiting:
 interface Item {
   id: number; service_slug: string; title: string; note: string | null; active: boolean; chars: number; pending: boolean;
   checked_by_name: string | null; created_by_name: string | null; checked_at: string | null; created_at: string; report: Report | null;
-  content?: string;
+  content?: string; ai_current?: boolean;
 }
+/** 한 번에 승인할 수 있는 대기 건: 지금 판 AI 확인을 마쳤고, 번호가 남지 않았고, 상품이 정해짐(서버가 다시 확인한다) */
+const canBulk = (i: Item) => i.pending && !!i.ai_current && !i.report?.ai_state && !(i.report?.blocking?.length) && i.service_slug !== 'unclassified';
 interface Status { ai_enabled: boolean; chunk: number; max_chars: number; max_exemplars: number }
 interface UploadResult { name: string; ok: boolean; error?: string; id?: number; service_slug?: string; leftovers?: string[] }
 
@@ -89,6 +91,26 @@ export default function AdminExemplars() {
   const pending = useMemo(() => items?.filter((i) => i.pending) ?? [], [items]);
   const done = useMemo(() => items?.filter((i) => !i.pending) ?? [], [items]);
   const shown = tab === 'pending' ? pending : done;
+  const bulkable = useMemo(() => pending.filter(canBulk), [pending]);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [approving, setApproving] = useState(false);
+  // 목록이 바뀌면 더는 승인할 수 없는 건은 선택에서 뺀다
+  useEffect(() => { setPicked((p) => { const ok = new Set(bulkable.map((i) => i.id)); const n = new Set([...p].filter((id) => ok.has(id))); return n.size === p.size ? p : n; }); }, [bulkable]);
+  const pick = (id: number, on: boolean) => setPicked((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n; });
+  const allPicked = bulkable.length > 0 && bulkable.every((i) => picked.has(i.id));
+  async function approvePicked() {
+    const ids = bulkable.filter((i) => picked.has(i.id)).map((i) => i.id);
+    if (!ids.length) return;
+    if (!confirm(`선택한 ${ids.length}건을 본문을 하나씩 열어 보지 않고 승인합니다.\nAI 확인을 마쳤고 번호(주민·전화·계좌 등)가 남지 않은 건만 승인되며, 승인하면 바로 AI 초안에 참고됩니다.\n승인할까요?`)) return;
+    setApproving(true); setError(null);
+    try {
+      const r = await api<{ approved: number[]; skipped: { id: number; reason: string }[] }>('/admin/exemplars/approve-bulk', { method: 'POST', body: JSON.stringify({ ids }) });
+      const why = [...new Set(r.skipped.map((x) => x.reason))].join(', ');
+      setMsg(`${r.approved.length}건을 승인했습니다.${r.skipped.length ? ` ${r.skipped.length}건은 건너뛰었습니다(${why}).` : ''}`);
+      setPicked(new Set());
+      await load(); loadBatch();
+    } catch (e) { setError((e as Error).message); } finally { setApproving(false); }
+  }
 
   async function openItem(id: number) {
     setError(null);
@@ -187,14 +209,35 @@ export default function AdminExemplars() {
             </div>
           ) : <p className="sub" style={{ marginTop: 4 }}>AI가 켜지면 여기서 대기 건 전체를 AI로 한 번에 확인할 수 있습니다.</p>
         )}
+        {tab === 'pending' && canEdit && bulkable.length > 0 && (
+          <div className="action-row ex-bulk" style={{ marginTop: 8 }}>
+            <button className="btn btn-ghost" onClick={() => setPicked(allPicked ? new Set() : new Set(bulkable.map((i) => i.id)))}>
+              {allPicked ? '선택 해제' : `AI 확인된 ${bulkable.length}건 모두 선택`}
+            </button>
+            <button className="btn btn-primary" disabled={!picked.size || approving} onClick={approvePicked}>
+              <CheckCircle2 size={15} /> {approving ? '승인하는 중…' : `선택한 ${picked.size}건 승인`}
+            </button>
+            <span className="sub">AI 확인을 마쳤고 남은 번호가 없으며 상품이 정해진 건만 고를 수 있습니다.</span>
+          </div>
+        )}
         {!items ? <div className="spinner" /> : shown.length === 0 ? <p className="sub" style={{ marginTop: 12 }}>없습니다.</p> : (
           <table className="table admin-table" style={{ marginTop: 12 }}>
-            <thead><tr><th>상품</th><th>제목</th><th>분량</th><th>{tab === 'pending' ? '올림' : '확인'}</th>{tab === 'done' && <th>사용</th>}<th /></tr></thead>
+            <thead><tr>{tab === 'pending' && canEdit && (
+              <th className="ex-pick"><input type="checkbox" aria-label="AI 확인된 건 모두 선택" checked={allPicked} disabled={!bulkable.length}
+                onChange={(e) => setPicked(e.target.checked ? new Set(bulkable.map((x) => x.id)) : new Set())} /></th>
+            )}<th>상품</th><th>제목</th><th>분량</th><th>{tab === 'pending' ? '올림' : '확인'}</th>{tab === 'done' && <th>사용</th>}<th /></tr></thead>
             <tbody>
               {shown.map((i) => {
                 const left = i.report?.blocking ?? [];
                 return (
                   <tr key={i.id} className={i.active ? '' : 'muted-row'}>
+                    {tab === 'pending' && canEdit && (
+                      <td className="ex-pick">
+                        <input type="checkbox" aria-label={`「${showTitle(i.title)}」 선택`} checked={picked.has(i.id)} disabled={!canBulk(i)}
+                          title={canBulk(i) ? '한 번에 승인할 건으로 고르기' : '열어서 검토한 뒤 승인해 주세요(AI 확인 전이거나 남은 정보·미분류)'}
+                          onChange={(e) => pick(i.id, e.target.checked)} />
+                      </td>
+                    )}
                     <td>
                       {canEdit ? (
                         <select className="ex-inline-select" value={i.service_slug} aria-label="상품 바꾸기" onChange={(e) => setProduct(i, e.target.value)}>

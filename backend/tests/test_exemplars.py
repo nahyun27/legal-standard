@@ -339,3 +339,35 @@ def test_bedrock_error_message_says_why(monkeypatch):
     except llm.LLMError as e:
         msg = str(e)
     assert "사용 한도" in msg and "ThrottlingException" in msg and "Too many tokens per day" in msg and "본문" not in msg
+
+
+def test_approve_bulk_only_ai_checked_clean_pending(client, db):
+    from app.drafting.service import pick_exemplars
+    make_user(client, db, "변호사", lawyer=True)
+    ok_rep = {"ai_used": True, "ai_v": deidentify.AI_VERSION}
+    body = "지급명령 신청서 채권자 [갑]은 채무자 [을]에게 돈을 빌려주었습니다. " * 3
+    good = DraftExemplar(service_slug="payment-order", title="g", content=body, deid_report=dict(ok_rep), active=True)
+    no_ai = DraftExemplar(service_slug="payment-order", title="n", content=body, deid_report={}, active=True)
+    old_ai = DraftExemplar(service_slug="payment-order", title="o", content=body, deid_report={"ai_used": True}, active=True)
+    phone = DraftExemplar(service_slug="payment-order", title="p", content=body + "\n010-1111-2222", deid_report=dict(ok_rep), active=True)
+    uncls = DraftExemplar(service_slug="unclassified", title="u", content=body, deid_report=dict(ok_rep), active=True)
+    db.add_all([good, no_ai, old_ai, phone, uncls]); db.commit()
+    items = {i["id"]: i for i in client.get("/api/v1/admin/exemplars?pending=true").json()["items"]}
+    assert items[good.id]["ai_current"] is True and items[no_ai.id]["ai_current"] is False and items[old_ai.id]["ai_current"] is False
+    ids = [good.id, no_ai.id, old_ai.id, phone.id, uncls.id, 99999]
+    r = client.post("/api/v1/admin/exemplars/approve-bulk", json={"ids": ids})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["approved"] == [good.id]
+    reasons = {s["id"]: s["reason"] for s in out["skipped"]}
+    assert reasons == {no_ai.id: "AI 확인 전", old_ai.id: "AI 확인 전", phone.id: "남은 개인정보", uncls.id: "상품 미분류", 99999: "없는 서면"}
+    db.expire_all()
+    assert good.deidentified_checked_by is not None and good.deid_report["ai_used"] is True and good.deid_report["ai_v"] == deidentify.AI_VERSION
+    assert [e.id for e in pick_exemplars(db, "payment-order")] == [good.id]
+    # 다시 보내면 이미 승인됨으로 건너뛴다
+    assert client.post("/api/v1/admin/exemplars/approve-bulk", json={"ids": [good.id]}).json()["skipped"] == [{"id": good.id, "reason": "이미 승인됨"}]
+
+
+def test_approve_bulk_hidden_from_customers(client, db):
+    make_user(client, db, "고객")
+    assert client.post("/api/v1/admin/exemplars/approve-bulk", json={"ids": [1]}).status_code == 404

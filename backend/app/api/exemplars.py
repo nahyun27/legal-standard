@@ -105,6 +105,7 @@ def _item(e: DraftExemplar, names: dict[int, str], with_content: bool = False) -
         "chars": len(e.content), "checked_by_name": names.get(e.deidentified_checked_by or 0),
         "created_by_name": names.get(e.created_by or 0), "checked_at": e.checked_at, "created_at": e.created_at,
         "updated_at": e.updated_at, "report": e.deid_report, "pending": e.deidentified_checked_by is None,
+        "ai_current": _ai_current(e.deid_report or {}),
     }
     if with_content:
         d["content"] = e.content
@@ -375,6 +376,48 @@ def ai_pass(payload: AiPassIn, _: User = Depends(get_editor)) -> dict:
     except llm.LLMError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(e)) from None
     return {"text": out, "warnings": warns}
+
+
+class BulkApproveIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+
+
+def _bulk_skip_reason(e: DraftExemplar | None) -> str | None:
+    """한 번에 승인할 수 없는 이유. 지금 판 지시문으로 AI 확인을 마쳤고, 번호가 남지 않았고, 상품이 정해진 대기 건만 된다."""
+    if not e:
+        return "없는 서면"
+    if e.deidentified_checked_by is not None:
+        return "이미 승인됨"
+    r = e.deid_report or {}
+    if r.get("ai_state") in ("queued", "running"):
+        return "AI 확인 중"
+    if not _ai_current(r):
+        return "AI 확인 전"
+    if e.service_slug == "unclassified":
+        return "상품 미분류"
+    if deidentify.check(e.content).blocking:
+        return "남은 개인정보"
+    return None
+
+
+@router.post("/approve-bulk")
+def approve_bulk(payload: BulkApproveIn, request: Request, staff: User = Depends(get_editor), db: Session = Depends(get_db)) -> dict:
+    """AI 확인을 마친 대기 건을 골라 한 번에 승인한다. 조건이 안 맞는 건은 건너뛰고 이유를 돌려준다."""
+    approved, skipped = [], []
+    for ex_id in dict.fromkeys(payload.ids):
+        e = db.get(DraftExemplar, ex_id)
+        why = _bulk_skip_reason(e)
+        if why:
+            skipped.append({"id": ex_id, "reason": why})
+            continue
+        old = e.deid_report or {}
+        e.deid_report = {**old, **deidentify.check(e.content).as_dict(), "ai_used": True, "ai_v": old.get("ai_v")}
+        e.deidentified_checked_by, e.checked_at, e.updated_at = staff.id, now(), now()
+        approved.append(ex_id)
+    record(db, "exemplar.approve_bulk", actor_id=staff.id, target_type="exemplar", target_id=None,
+           detail={"approved": approved, "skipped": len(skipped)}, request=request)
+    db.commit()
+    return {"approved": approved, "skipped": skipped}
 
 
 @router.get("")
