@@ -221,7 +221,11 @@ export default function AdminCaseDetail({ id }: { id: number }) {
 
             {c.status === 'in_progress' && (
               <>
-                <p className="sub" style={{ marginBottom: 12 }}>서면을 올리고 변호사 검수를 요청하세요. 검수가 끝난 뒤에는 서면을 바꿀 수 없습니다.</p>
+                <p className="sub" style={{ marginBottom: 12 }}>
+                  {docs.length === 0
+                    ? <>아래 「서면 초안」에서 <b>미리보기·확정</b>을 누르면 서면 파일이 됩니다. 직접 만든 파일은 「서면 올리기」로 올리세요. 그다음 변호사 검수를 요청합니다.</>
+                    : <>서면 파일 {docs.length}개 · 마지막: {latestDoc?.filename}. 검수를 요청하세요. 검수가 끝난 뒤에는 서면을 바꿀 수 없습니다.</>}
+                </p>
                 <input ref={fileInput} type="file" hidden onChange={(e) => uploadDoc(e.target.files)} />
                 <div className="action-row">
                   <button className="btn btn-ghost" disabled={busy} onClick={() => fileInput.current?.click()}><Paperclip size={15} /> 서면 올리기</button>

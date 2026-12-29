@@ -217,3 +217,47 @@ def test_no_auto_draft_when_ai_off(client, db, monkeypatch):
     case = new_case(client)
     assert pay(client, case["id"]).status_code == 200
     assert db.query(DocumentDraft).filter_by(case_id=case["id"]).count() == 0
+
+
+def test_docx_download_and_adopt_as_document(client, db, fake_llm):
+    import io
+    import zipfile
+
+    from app.drafting.deidentify import extract_text
+    from app.models.case import CaseFile
+
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    make_user(client, db, "변호사", lawyer=True)
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": "지급명령신청서\n\n청 구 취 지\n채무자는 채권자에게 5,000,000원을 지급하라.\n\n서울가상지방법원 귀중"}).status_code == 200
+
+    r = client.get(f"/api/v1/admin/cases/{c.id}/drafts/1/docx")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert "filename*=UTF-8''" in r.headers["content-disposition"]
+    xml = zipfile.ZipFile(io.BytesIO(r.content)).read("word/document.xml").decode()
+    assert '<w:jc w:val="center"/>' in xml and "5,000,000원" in xml
+    assert "채무자는 채권자에게 5,000,000원을 지급하라." in extract_text("a.docx", r.content)  # 최종본 학습이 다시 읽을 수 있다
+
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={})
+    assert r.status_code == 200, r.text
+    f = db.get(CaseFile, r.json()["file_id"])
+    assert f.kind == "document" and f.filename.endswith("_v1.docx")
+    assert drafts(client, c.id)["adopted"] == {"1": f.id}
+    # 확정한 서면으로 바로 검수 요청
+    assert client.post(f"/api/v1/admin/cases/{c.id}/submit-review").status_code == 200
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={}).status_code == 409  # 검수 단계에서는 못 바꾼다
+
+
+def test_adopt_needs_ack_when_exemplar_words_leak(client, db, fake_llm, checker):
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    db.add(DraftExemplar(service_slug="payment-order", title="예시", content="채무자 박가상은 77,777,777원을 갚지 않았다.", deidentified_checked_by=checker))
+    db.commit()
+    make_user(client, db, "변호사", lawyer=True)
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/generate", json={})
+    assert r.status_code == 200
+    client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": "채무자는 77,777,777원을 지급하라."})
+    v = drafts(client, c.id)["items"][0]
+    assert v["leaks"], v
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/{v['version']}/adopt", json={}).status_code == 409
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/{v['version']}/adopt", json={"ack_leaks": True}).status_code == 200

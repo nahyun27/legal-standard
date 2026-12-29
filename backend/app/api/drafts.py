@@ -5,7 +5,11 @@
 - 초안은 고객에게 보이지 않는다. 고객에게 가는 서면은 기존 흐름대로 파일 업로드 → 변호사 검수를 거친다.
 """
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+import hashlib
+from urllib.parse import quote
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,9 +17,11 @@ from app.api.admin import get_staff_user, require, staff_case
 from app.core.audit import record
 from app.core.config import settings
 from app.core.database import get_db
-from app.drafting import leaks, llm, prompt, service
+from app.core import storage
+from app.drafting import docx, leaks, llm, prompt, service
 from app.drafting.templates import template_for
-from app.models.case import CaseStatus
+from app.models.audit import AuditLog
+from app.models.case import CaseFile, CaseStatus
 from app.models.draft import DocumentDraft, DraftExemplar
 from app.models.user import User
 from app.schemas.draft import DraftGenerateIn, DraftSaveIn
@@ -81,7 +87,74 @@ def list_drafts(case_id: int, staff: User = Depends(get_staff_user), db: Session
         "template": {"title": tpl.title, "placeholder": tpl.placeholder, "sections": [s.title for s in tpl.sections],
                      "allowed_citations": list(tpl.allowed_citations)},
         "can_generate": c.status in [s.value for s in DRAFTABLE],
+        # 서면 확정(초안 → 서면 파일)은 서면 준비 단계에서만 — 검수 이후에는 서면을 바꿀 수 없다
+        "can_adopt": c.status == CaseStatus.IN_PROGRESS,
+        "adopted": _adopted(db, c.id),
     }
+
+
+def _adopted(db: Session, case_id: int) -> dict[int, int]:
+    """서면으로 확정한 초안 버전 → 만든 서면 파일 id (지워진 파일은 뺀다)."""
+    rows = db.scalars(select(AuditLog).where(AuditLog.action == "draft.adopt", AuditLog.target_type == "case", AuditLog.target_id == case_id)).all()
+    alive = {i for (i,) in db.execute(select(CaseFile.id).where(CaseFile.case_id == case_id, CaseFile.kind == "document")).all()}
+    return {int(a.detail["version"]): int(a.detail["file_id"]) for a in rows if a.detail and a.detail.get("file_id") in alive}
+
+
+def _ready(db: Session, case_id: int, version: int) -> DocumentDraft:
+    d = service.get_version(db, case_id, version)
+    if d is None or d.status != "ready" or not d.content.strip():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="완성된 초안 버전을 찾을 수 없습니다.")
+    return d
+
+
+def _docx_name(c, tpl, version: int) -> str:
+    return f"{c.case_no}_{tpl.title}_v{version}.docx"
+
+
+@router.get("/cases/{case_id}/drafts/{version}/docx")
+def download_docx(case_id: int, version: int, request: Request, staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> Response:
+    """초안을 Word 파일로 받기 — 한글·워드에서 직접 고친 뒤 '서면 올리기'로 올릴 수 있다."""
+    c = staff_case(db, case_id)
+    d = _ready(db, c.id, version)
+    tpl = template_for(c.service_slug)
+    data = docx.build(d.content, [s.title for s in tpl.sections])
+    record(db, "draft.export", actor_id=staff.id, target_type="case", target_id=c.id, detail={"version": version, "format": "docx"}, request=request)
+    db.commit()
+    name = _docx_name(c, tpl, version)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename=\"draft_v{version}.docx\"; filename*=UTF-8''{quote(name)}",
+                             "Cache-Control": "no-store"})
+
+
+class AdoptIn(BaseModel):
+    # 예시 서면에서 섞여 든 것 같은 낱말이 남아 있으면, 확인했다는 표시가 있어야 확정한다
+    ack_leaks: bool = False
+
+
+@router.post("/cases/{case_id}/drafts/{version}/adopt")
+def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+    """이 초안 버전을 서면 파일(.docx)로 확정 — '서면 올리기'와 같은 서면 파일이 되고, 이어서 검수를 요청한다."""
+    c = staff_case(db, case_id)
+    require(c, CaseStatus.IN_PROGRESS)
+    d = _ready(db, c.id, version)
+    rows = db.scalars(select(DocumentDraft).where(DocumentDraft.case_id == c.id)).all()
+    found = _leaks(db, c, list(rows)).get(d.id) or []  # 화면과 같은 기준(이 사건에서 참고한 예시 서면 전체)
+    if found and not payload.ack_leaks:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=f"예시 서면에서 섞여 든 것 같은 낱말 {len(found)}개가 남아 있습니다. 확인한 뒤 다시 눌러 주세요.")
+    tpl = template_for(c.service_slug)
+    data = docx.build(d.content, [s.title for s in tpl.sections])
+    stored = storage.save_bytes(data, ".docx")
+    f = CaseFile(case_id=c.id, kind="document", filename=_docx_name(c, tpl, version), stored_name=stored,
+                 content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                 size=len(data), sha256=hashlib.sha256(data).hexdigest(), uploaded_by=staff.id)
+    db.add(f)
+    db.flush()
+    record(db, "file.upload", actor_id=staff.id, target_type="case", target_id=c.id,
+           detail={"file_id": f.id, "kind": "document", "filename": f.filename, "sha256": f.sha256, "from_draft": version}, request=request)
+    record(db, "draft.adopt", actor_id=staff.id, target_type="case", target_id=c.id,
+           detail={"version": version, "file_id": f.id, "leaks_acknowledged": len(found)}, request=request)
+    db.commit()
+    return {"file_id": f.id, "filename": f.filename}
 
 
 @router.post("/cases/{case_id}/drafts/generate")

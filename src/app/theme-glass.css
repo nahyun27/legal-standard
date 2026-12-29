@@ -810,6 +810,8 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 }
 
 /* ============ 관리자: 처리할 일 · 새 소식 · 알림 종 ============ */
+/* 사이드바(sticky = 자체 층)가 본문보다 위에 그려져야 알림 창이 본문에 깔리지 않는다 */
+.admin-side { z-index: 40; }
 .admin-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .admin-brand-row .admin-brand { min-width: 0; }
 .inbox-bell { position: relative; flex: none; }
@@ -888,7 +890,9 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .feed-extra { color: var(--gray-500); }
 .feed-body small { font-size: var(--fs-xs); color: var(--gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .feed time { font-size: var(--fs-xs); color: var(--gray-400); white-space: nowrap; padding-top: 2px; }
-.feed li.unread .feed-line b::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); margin-left: 6px; vertical-align: 2px; }
+.feed-ic { position: relative; }
+.feed li.unread .feed-ic::after { content: ""; position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px #fff; }
+.feed li.unread .feed-line b { color: var(--ink); }
 .feed.is-compact li > a, .feed.is-compact li > div { padding: 8px; }
 .feed-empty { padding: 10px 4px; }
 .feed-read { margin-top: 10px; color: var(--gray-500); }
@@ -950,3 +954,34 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .case-timeline li.is-done { color: var(--ink); }
 .case-timeline li.is-done::before { background: var(--primary-600); }
 .case-timeline time { font-variant-numeric: tabular-nums; font-size: var(--fs-cap); color: var(--gray-500); }
+
+/* ============ 관리자: 초안 미리보기(A4) ============ */
+.draft-src.s-adopted { background: var(--good-soft); color: var(--good); display: inline-flex; align-items: center; gap: 3px; }
+.draft-tools { align-items: center; gap: 10px !important; }
+.dp-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, .5); display: flex; align-items: stretch; justify-content: center; padding: 24px; }
+.dp-modal { width: min(940px, 100%); background: var(--gray-100); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(15, 23, 42, .3); }
+.dp-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 12px 20px; background: #fff; border-bottom: 1px solid var(--gray-200); }
+.dp-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dp-close { width: 34px; height: 34px; border: 0; background: none; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--gray-500); }
+.dp-close:hover { background: var(--gray-100); color: var(--ink); }
+.dp-scroll { flex: 1; overflow: auto; padding: 28px 20px; overscroll-behavior: contain; }
+/* A4(210mm) 비율 — 여백 위 45mm·좌우 20mm·아래 30mm 를 화면 폭에 맞춰 줄인다 */
+.dp-paper { width: min(794px, 100%); min-height: 1123px; margin: 0 auto; background: #fff; box-shadow: 0 2px 12px rgba(15, 23, 42, .12);
+  padding: 170px 76px 113px; font-family: Batang, '바탕', AppleMyungjo, 'Nanum Myeongjo', serif; font-size: 16px; line-height: 1.6; color: #111; }
+.dp-paper p { margin: 0; white-space: pre-wrap; text-align: justify; word-break: keep-all; overflow-wrap: anywhere; }
+.dp-paper .title { text-align: center; font-weight: 700; font-size: 24px; letter-spacing: .3em; margin-bottom: 24px; }
+.dp-paper .heading { text-align: center; font-weight: 700; font-size: 17px; letter-spacing: .15em; margin: 16px 0 8px; }
+.dp-paper .court { text-align: center; font-weight: 700; font-size: 18px; margin-top: 16px; }
+.dp-foot { background: #fff; border-top: 1px solid var(--gray-200); padding: 12px 20px; display: grid; gap: 8px; }
+.dp-adopt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.dp-adopt .sub { margin-right: auto; font-size: var(--fs-cap); }
+.dp-ack { flex-basis: 100%; margin: 0; color: var(--warn); font-size: var(--fs-sm); }
+.dp-done { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; font-size: var(--fs-sm); }
+.dp-done .btn { margin-left: auto; }
+@media (max-width: 700px) {
+  .dp-backdrop { padding: 0; }
+  .dp-modal { border-radius: 0; }
+  .dp-bar { flex-wrap: wrap; padding: 10px 12px; }
+  .dp-scroll { padding: 12px 8px; }
+  .dp-paper { padding: 48px 22px 40px; min-height: 0; font-size: 15px; }
+}

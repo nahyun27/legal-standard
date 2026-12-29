@@ -46,6 +46,13 @@ def save(upload: UploadFile) -> tuple[str, int, str]:
     return stored, size, digest.hexdigest()
 
 
+def save_bytes(data: bytes, ext: str) -> str:
+    """서버가 만든 파일(초안 → 서면 .docx 등)을 저장하고 저장 이름을 돌려준다."""
+    stored = secrets.token_hex(16) + ext
+    (_root() / stored).write_bytes(data)
+    return stored
+
+
 def open_path(stored_name: str) -> Path:
     path = _root() / stored_name
     if not path.is_file():

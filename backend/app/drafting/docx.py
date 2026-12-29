@@ -1,0 +1,112 @@
+"""초안 본문(글)을 Word(.docx) 서면으로 — 라이브러리 없이 OOXML 을 직접 묶는다.
+
+법원 제출 서면 모양: A4, 여백 위 45mm·좌우 20mm·아래 30mm, 바탕 12pt, 줄 간격 160%.
+첫 줄이 서면 이름이면 가운데 크게, '청구취지'·'소명방법' 같은 소제목과 '○○법원 귀중'은 가운데 굵게.
+화면 미리보기(src/components/admin/DraftPreview.tsx)도 같은 규칙으로 줄을 나눈다 — 바꾸면 둘 다 바꿀 것.
+"""
+import io
+import re
+import zipfile
+from xml.sax.saxutils import escape
+
+FONT = "바탕"
+# 소제목으로 볼 줄(띄어쓰기를 지우고 비교). 템플릿 섹션 제목은 build() 가 더한다.
+HEADINGS = {
+    "신청취지", "청구취지", "신청이유", "청구원인", "소명방법", "입증방법", "증거방법", "첨부서류", "당사자", "당사자표시",
+    "고소취지", "고소사실", "고소이유", "범죄사실", "피고소인", "고소인", "증거자료", "관련사건", "결론", "요지", "사건개요",
+    "답변취지", "답변이유", "의견", "신청인", "피신청인", "채권자", "채무자", "소명자료", "별지", "목록", "청구금액",
+}
+TITLE_RE = re.compile(r"(신청서|소장|고소장|내용증명|통고서|답변서|의견서|준비서면|진정서|합의서|탄원서|계약서|확인서|서면)$")
+
+
+def kind(line: str, index: int, extra: set[str]) -> str:
+    """title | heading | court | body"""
+    s = re.sub(r"\s+", "", line)
+    if not s:
+        return "blank"
+    if index == 0 and len(s) <= 24 and TITLE_RE.search(s):
+        return "title"
+    if s.strip("[]#*") in HEADINGS | extra or (len(s) <= 14 and s.rstrip(":") in HEADINGS | extra):
+        return "heading"
+    if s.endswith("귀중") and len(s) <= 40:
+        return "court"
+    return "body"
+
+
+def _run(text: str, *, bold=False, size=24, spacing=0) -> str:
+    rpr = f'<w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:eastAsia="{FONT}"/>' + ("<w:b/>" if bold else "") \
+        + (f'<w:spacing w:val="{spacing}"/>' if spacing else "") + f'<w:sz w:val="{size}"/><w:szCs w:val="{size}"/>'
+    return f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r>'
+
+
+def _p(inner: str, *, jc="both", before=0, after=0) -> str:
+    return (f'<w:p><w:pPr><w:spacing w:before="{before}" w:after="{after}" w:line="384" w:lineRule="auto"/>'
+            f'<w:jc w:val="{jc}"/></w:pPr>{inner}</w:p>')
+
+
+def body_xml(text: str, extra_headings: set[str]) -> str:
+    lines = text.replace("\r\n", "\n").split("\n")
+    first = next((i for i, l in enumerate(lines) if l.strip()), 0)
+    out = []
+    for i, raw in enumerate(lines):
+        line = raw.strip("#* ").rstrip() if raw.lstrip().startswith(("#", "**")) else raw.rstrip()
+        k = kind(line, i - first, extra_headings)
+        if k == "blank":
+            out.append(_p(""))
+        elif k == "title":
+            out.append(_p(_run(line.strip(), bold=True, size=36, spacing=60), jc="center", after=360))
+        elif k == "heading":
+            out.append(_p(_run(line.strip(), bold=True, size=26, spacing=40), jc="center", before=240, after=120))
+        elif k == "court":
+            out.append(_p(_run(line.strip(), bold=True, size=28), jc="center", before=240))
+        else:
+            out.append(_p(_run(line)))
+    return "".join(out)
+
+
+def build(text: str, section_titles: list[str] | tuple[str, ...] = ()) -> bytes:
+    extra = {re.sub(r"\s+", "", t) for t in section_titles}
+    document = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+        + body_xml(text, extra)
+        + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+          '<w:pgMar w:top="2551" w:right="1134" w:bottom="1701" w:left="1134" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr>'
+          '</w:body></w:document>'
+    )
+    styles = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>'
+        f'<w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:eastAsia="{FONT}" w:cs="{FONT}"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="ko-KR" w:eastAsia="ko-KR"/>'
+        '</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="384" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+        '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>'
+    )
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+        '</Types>'
+    )
+    rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+        '</Relationships>'
+    )
+    doc_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        '</Relationships>'
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", content_types)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("word/document.xml", document)
+        z.writestr("word/_rels/document.xml.rels", doc_rels)
+        z.writestr("word/styles.xml", styles)
+    return buf.getvalue()

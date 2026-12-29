@@ -6,7 +6,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Copy, GitCompare, Pencil, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Copy, Download, Eye, GitCompare, Pencil, Sparkles } from 'lucide-react';
+import DraftPreview, { docxUrl } from '@/components/admin/DraftPreview';
 import { lineDiff } from '@/components/admin/diff';
 import { api, fmtDate } from '@/lib/api';
 
@@ -22,6 +23,9 @@ interface DraftList {
   items: Draft[];
   template: { title: string; placeholder: boolean; sections: string[]; allowed_citations: string[] };
   can_generate: boolean;
+  can_adopt: boolean;
+  /** 서면으로 확정한 버전 → 서면 파일 id */
+  adopted: Record<string, number>;
 }
 
 interface DraftingStatus { enabled: boolean; provider: string | null; model: string | null }
@@ -40,6 +44,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [preview, setPreview] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -109,6 +114,20 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
     }
   }
 
+  async function adopt(ack: boolean) {
+    if (!current) return;
+    await api(`/admin/cases/${caseId}/drafts/${current.version}/adopt`, { method: 'POST', body: JSON.stringify({ ack_leaks: ack }) });
+    await load();
+    onChange?.();
+  }
+
+  async function submitReview() {
+    await api(`/admin/cases/${caseId}/submit-review`, { method: 'POST' });
+    setPreview(false);
+    await load();
+    onChange?.();
+  }
+
   if (!data) return <section className="admin-card"><h2>서면 초안</h2>{error ? <p className="form-error">{error}</p> : <div className="spinner" />}</section>;
 
   const hasReady = data.items.some((x) => x.status === 'ready');
@@ -120,7 +139,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
         {st?.enabled ? <>AI 초안 사용 가능 · {st.provider === 'fake' ? '개발용 가짜 모델' : st.model}</> : 'AI 초안 생성이 아직 설정되지 않았습니다. 직접 작성은 할 수 있습니다.'}
         {' · '}템플릿: {data.template.title}{data.template.placeholder && ' (임시안, 변호사 템플릿으로 교체 예정)'}
       </p>
-      <p className="sub">초안은 고객에게 보이지 않습니다. 확정한 서면은 아래 「서면 올리기」로 파일을 올려 검수를 요청하세요.</p>
+      <p className="sub">초안은 고객에게 보이지 않습니다. 「미리보기」에서 서면 모양을 보고 「이 버전으로 서면 확정」을 누르면 서면 파일이 되고, 검수를 요청할 수 있습니다. Word로 받아 고친 뒤 「서면 올리기」로 올려도 됩니다.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {data.can_generate && (
@@ -157,6 +176,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                 <button className={d.version === sel ? 'on' : ''} onClick={() => { setSel(d.version); setEditing(false); setShowDiff(false); }}>
                   <b>v{d.version}</b>
                   <span className={`draft-src s-${d.source}`}>{d.source === 'ai' ? 'AI' : '직접 수정'}</span>
+                  {data.adopted[String(d.version)] && <span className="draft-src s-adopted"><CheckCircle2 size={11} /> 서면 확정</span>}
                   {d.status === 'generating' && <span className="draft-src s-gen">생성 중</span>}
                   {d.status === 'failed' && <span className="draft-src s-fail">실패</span>}
                   <small>{d.created_by_name ?? '—'} · {fmtDate(d.created_at, true)}{d.base_version ? ` · v${d.base_version} 기반` : ''}</small>
@@ -185,6 +205,8 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                   <span className="draft-tools">
                     {base && <button className="link-btn" onClick={() => setShowDiff(!showDiff)}><GitCompare size={14} /> {showDiff ? '본문 보기' : `v${base.version}과 비교`}</button>}
                     {current.status === 'ready' && <button className="link-btn" onClick={copy}><Copy size={14} /> {copied ? '복사됨' : '복사'}</button>}
+                    {current.status === 'ready' && <a className="link-btn" href={docxUrl(caseId, current.version)}><Download size={14} /> Word</a>}
+                    {current.status === 'ready' && <button className="btn btn-primary btn-sm" onClick={() => setPreview(true)}><Eye size={14} /> 미리보기{data.can_adopt && !data.adopted[String(current.version)] ? '·확정' : ''}</button>}
                   </span>
                 </div>
                 {current.extra_prompt && <p className="draft-prompt"><b>추가 지시</b> {current.extra_prompt}</p>}
@@ -215,6 +237,11 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
         </div>
       )}
       {data.items.length === 0 && !editing && <p className="sub" style={{ marginTop: 8 }}>아직 초안이 없습니다.</p>}
+      {preview && current?.status === 'ready' && (
+        <DraftPreview caseId={caseId} version={current.version} title={data.template.title} content={current.content} sections={data.template.sections}
+          leaks={current.leaks?.length ?? 0} canAdopt={data.can_adopt} adoptedFileId={data.adopted[String(current.version)] ?? null}
+          onAdopt={adopt} onSubmitReview={submitReview} onClose={() => setPreview(false)} />
+      )}
       {data.items.length === 0 && editing && (
         <div className="draft-view">
           <textarea className="draft-editor" value={text} onChange={(e) => setText(e.target.value)} />
