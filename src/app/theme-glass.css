@@ -779,3 +779,22 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .intake-summary:not(.is-sheet) .sum-total + .sub { margin: 8px 2px 0 !important; font-size: var(--fs-cap); color: var(--gray-500); line-height: 1.55; }
 .intake-summary:not(.is-sheet) .autosave { margin-top: 10px; color: var(--gray-500); }
 .intake-summary:not(.is-sheet) .autosave svg { color: var(--good); }
+
+/* 문진(PC) 사이드바: 화면 높이에 맞춰 고정하고(사이드바 전체는 스크롤 안 함), 실시간 요약만 남는 높이로 줄여 그 안에서 스크롤 */
+@media (min-width: 961px) {
+  .intake-layout > aside.price-panel.intake-summary:not(.is-sheet) {
+    display: flex; flex-direction: column; gap: 12px;
+    height: calc(100dvh - 64px - 40px); max-height: none; overflow: hidden;
+  }
+  .intake-summary:not(.is-sheet) > .detail-block { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .intake-summary:not(.is-sheet) > .detail-block > * { flex: none; }
+  .intake-summary:not(.is-sheet) > .detail-block > .live-sum {
+    flex: 1 1 auto; min-height: 72px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    margin-bottom: 12px; padding-right: 10px; margin-right: -4px;
+    /* 잘린 줄이 있으면 위·아래 끝을 흐리게 — 더 있다는 표시 */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+  }
+  .intake-summary:not(.is-sheet) > .detail-block > .live-sum > div { margin: 0; }
+  .intake-summary:not(.is-sheet) > .price-panel-trust { flex: none; }
+}

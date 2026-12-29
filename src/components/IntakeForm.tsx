@@ -10,7 +10,6 @@ import PaymentConsent from '@/components/PaymentConsent';
 import IntakeQuestion, { answered } from '@/components/IntakeQuestion';
 import { isVisible, questionsFor, type Question } from '@/data/intakeQuestions';
 import type { Service } from '@/data/types';
-import { TrustSeal } from '@/components/ui';
 import { bandFor, optionOf, optionTitle, orderOptions, serviceTitle } from '@/data/services';
 import { api, fmtSize, upload, type CaseDetail, type Quote } from '@/lib/api';
 import { koreanMoney, priceText, won, unitFee } from '@/lib/format';
@@ -303,7 +302,7 @@ export default function IntakeForm({ service, parentId, initialTrack, head }: { 
   const curAnswer = d.answers[curKey] ?? '';
   useEffect(() => {
     const row = sumRef.current?.querySelector<HTMLElement>(`[data-k="${curKey}"]`);
-    if (row && sumRef.current) sumRef.current.scrollTo({ top: row.offsetTop - sumRef.current.offsetTop - 40, behavior: 'smooth' });
+    if (row && sumRef.current) sumRef.current.scrollTo({ top: row.offsetTop - 40, behavior: 'smooth' });
   }, [curKey, curAnswer]);
   // 요약 줄을 누르면 그 질문으로 가서 펼친다
   const jumpTo = (key: string) => {
@@ -334,6 +333,19 @@ export default function IntakeForm({ service, parentId, initialTrack, head }: { 
   const consentOk = requiredOk(consentItems, agreeIn) && (isQuote || consentsOk(consents));
   const setAnswer = (k: string, v: string) => setD({ ...d, answers: { ...d.answers, [k]: v } });
 
+  // Enter·제출: 사건 내용 단계에서는 지금 질문이 끝났으면 다음 질문으로(앞 질문을 고치던 중이면 바로 다음 질문으로 옮겨 간다)
+  function onEnter() {
+    if (step === 1) {
+      const at = (document.activeElement as HTMLElement | null)?.closest('[data-qi]')?.getAttribute('data-qi');
+      const i = at == null ? -1 : Number(at);
+      if (i >= 0 && i < items.length - 1) {
+        if (itemOk(items[i])) { if (i >= qi) advance(i); else showQ(i + 1); }
+        return;
+      }
+    }
+    if (canNext && step < STEPS.length - 1) go(step + 1);
+  }
+
   return (
     <div className="detail detail-page intake-layout">
     <div className="intake-main">
@@ -355,20 +367,17 @@ export default function IntakeForm({ service, parentId, initialTrack, head }: { 
       </div>
 
       {parentNo && <p className="notice" style={{ marginBottom: 16 }}>{parentNo} 사건의 정보로 채웠습니다. 바뀐 내용만 고쳐 주세요.</p>}
-      <form key={step} className={`intake-step${step === 1 ? ' q-flow' : ''}`} onSubmit={(e) => {
-        e.preventDefault();
-        // 사건 내용 단계에서 Enter: 지금 질문이 끝났으면 다음 질문을 연다
-        // 사건 내용: 입력칸에서 Enter 면 그 질문 다음으로(앞 질문을 고치던 중이면 바로 다음 질문으로 옮겨 간다)
-        if (step === 1) {
-          const at = (document.activeElement as HTMLElement | null)?.closest('[data-qi]')?.getAttribute('data-qi');
-          const i = at == null ? -1 : Number(at);
-          if (i >= 0 && i < items.length - 1) {
-            if (itemOk(items[i])) { if (i >= qi) advance(i); else showQ(i + 1); }
-            return;
-          }
-        }
-        if (canNext && step < STEPS.length - 1) go(step + 1);
-      }}>
+      <form key={step} className={`intake-step${step === 1 ? ' q-flow' : ''}`} onSubmit={(e) => { e.preventDefault(); onEnter(); }}
+        onKeyDown={(e) => {
+          // '다음 단계로'가 꺼져 있으면 브라우저가 입력칸의 Enter 를 무시한다(꺼진 제출 버튼) — 직접 받는다.
+          // 한글 조합 중 Enter 는 글자 확정이라 건너뛴다
+          const t = e.target as HTMLElement;
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229 || t.tagName !== 'INPUT') return;
+          const type = (t as HTMLInputElement).type;
+          if (type === 'checkbox' || type === 'radio' || type === 'file' || type === 'submit' || type === 'button') return;
+          e.preventDefault();
+          onEnter();
+        }}>
         {step === 0 && (
           <>
             {service.intakeNotice && <p className="notice intake-notice">{service.intakeNotice}</p>}
@@ -641,7 +650,6 @@ export default function IntakeForm({ service, parentId, initialTrack, head }: { 
         {!isQuote && step < 3 && <p className="sub" style={{ marginTop: 6 }}>가격은 부가세 포함이에요. 실비가 있으면 마지막 단계에서 계산합니다.</p>}
         <p className="autosave"><CloudCheck size={14} /> 입력 내용이 이 브라우저에 자동 저장됩니다</p>
       </div>
-      <div className="price-panel-trust"><TrustSeal /></div>
     </aside>
     {/* 모바일: 요약은 문진 아래로 내리고, 가격은 하단 띠로 늘 보여 준다 */}
     <div className="intake-mbar">
