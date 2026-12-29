@@ -76,7 +76,56 @@ def admin_me(request: Request, user: User = Depends(get_staff_pre_mfa)) -> dict:
         "mfa_required": settings.mfa_required, "mfa_enabled": user.mfa_enabled, "mfa_passed": mfa.mfa_passed(request, user),
         "mfa_method": "totp" if user.totp_enabled_at else "email" if user.mfa_email_enabled_at else None,
         "mfa_email": mfa.mask_email(user.email) if user.email else None,
+        "has_signature": bool(user.signature_file),
     }
+
+
+# ---------- 변호사 서명 이미지 -------------------------------------------------
+# 초안의 [담당변호사 서명] 자리(서면 맨 끝 서명란)에 미리보기·Word·서면 확정 모두 이 그림이 들어간다. 없으면 '(인)'.
+
+SIGNATURE_MAX = 2 * 1024 * 1024
+
+
+def png_ok(data: bytes) -> bool:
+    return data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 24 and data[12:16] == b"IHDR"
+
+
+@router.post("/me/signature")
+async def upload_signature(request: Request, file: UploadFile = File(...), user: User = Depends(get_staff_user),
+                           db: Session = Depends(get_db)) -> dict:
+    if not user.is_lawyer:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="서명은 변호사 계정만 등록할 수 있습니다.")
+    data = await file.read(SIGNATURE_MAX + 1)
+    if len(data) > SIGNATURE_MAX:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="서명 이미지는 2MB 이하로 올려 주세요.")
+    if not png_ok(data):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="PNG 이미지만 올릴 수 있습니다.")
+    old = user.signature_file
+    user.signature_file = storage.save_bytes(data, ".png")
+    record(db, "user.signature", actor_id=user.id, target_type="user", target_id=user.id, detail={"action": "upload", "size": len(data)}, request=request)
+    db.commit()
+    if old:
+        storage.remove(old)
+    return {"has_signature": True}
+
+
+@router.delete("/me/signature")
+def delete_signature(request: Request, user: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+    old = user.signature_file
+    if old:
+        user.signature_file = None
+        record(db, "user.signature", actor_id=user.id, target_type="user", target_id=user.id, detail={"action": "delete"}, request=request)
+        db.commit()
+        storage.remove(old)
+    return {"has_signature": False}
+
+
+@router.get("/lawyers/{user_id}/signature")
+def lawyer_signature(user_id: int, _: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> Response:
+    u = db.get(User, user_id)
+    if u is None or not u.signature_file:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="등록된 서명이 없습니다.")
+    return Response(storage.open_path(u.signature_file).read_bytes(), media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
 
 @router.post("/mfa/setup")

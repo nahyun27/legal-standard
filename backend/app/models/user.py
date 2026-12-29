@@ -51,6 +51,8 @@ class User(Base):
     # 인증 앱이 없는 직원을 위한 대안 — 가입 이메일로 받은 6자리 코드(app/core/mfa.py). 둘 중 하나만 등록돼 있으면 된다.
     mfa_email_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 이메일·비밀번호 가입 계정만. 원문은 저장하지 않는다(app/core/passwords.py 의 scrypt 해시).
+    # 변호사 서명 이미지(PNG, 저장소의 저장 이름). 초안의 [담당변호사 서명] 자리에 들어간다(app/drafting/docx.py).
+    signature_file: Mapped[str | None] = mapped_column(String(64), nullable=True)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 로그아웃·탈퇴 시 올려서 이미 발급된 토큰(특히 14일짜리 refresh)을 전부 무효화한다.

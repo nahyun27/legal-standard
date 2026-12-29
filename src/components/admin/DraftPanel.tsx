@@ -5,11 +5,11 @@
  * 초안은 직원에게만 보인다. 고객에게 가는 서면은 기존처럼 파일로 올리고 변호사 검수를 거친다.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Copy, Download, Eye, GitCompare, Pencil, Sparkles } from 'lucide-react';
-import DraftPreview, { docxUrl } from '@/components/admin/DraftPreview';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Copy, Download, Eye, GitCompare, Pencil, Sparkles, Upload } from 'lucide-react';
+import DraftPreview, { docxUrl, signText } from '@/components/admin/DraftPreview';
 import { lineDiff } from '@/components/admin/diff';
-import { api, fmtDate } from '@/lib/api';
+import { api, fmtDate, upload } from '@/lib/api';
 
 export interface Draft {
   id: number; version: number; content: string; source: 'ai' | 'human'; status: 'generating' | 'ready' | 'failed';
@@ -26,6 +26,9 @@ interface DraftList {
   can_adopt: boolean;
   /** 서면으로 확정한 버전 → 서면 파일 id */
   adopted: Record<string, number>;
+  /** 담당 변호사 서명 이미지 주소(없으면 null → 서명 자리에 '(인)') */
+  signature_url: string | null;
+  lawyer_name: string | null;
 }
 
 interface DraftingStatus { enabled: boolean; provider: string | null; model: string | null }
@@ -45,6 +48,8 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [uploaded, setUploaded] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -121,9 +126,18 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
     onChange?.();
   }
 
+  /** Word로 받아 직접 고친 파일을 서면 파일로 올린다(사건 상세 「서면 올리기」와 같다) */
+  async function uploadEdited(f: File) {
+    await upload(`/admin/cases/${caseId}/files`, f, { kind: 'document' });
+    setUploaded(f.name);
+    await load();
+    onChange?.();
+  }
+
   async function submitReview() {
     await api(`/admin/cases/${caseId}/submit-review`, { method: 'POST' });
     setPreview(false);
+    setUploaded(null);
     await load();
     onChange?.();
   }
@@ -139,8 +153,17 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
         {st?.enabled ? <>AI 초안 사용 가능 · {st.provider === 'fake' ? '개발용 가짜 모델' : st.model}</> : 'AI 초안 생성이 아직 설정되지 않았습니다. 직접 작성은 할 수 있습니다.'}
         {' · '}템플릿: {data.template.title}{data.template.placeholder && ' (임시안, 변호사 템플릿으로 교체 예정)'}
       </p>
-      <p className="sub">초안은 고객에게 보이지 않습니다. 「미리보기」에서 서면 모양을 보고 「이 버전으로 서면 확정」을 누르면 서면 파일이 되고, 검수를 요청할 수 있습니다. Word로 받아 고친 뒤 「서면 올리기」로 올려도 됩니다.</p>
+      <p className="sub">초안은 고객에게 보이지 않습니다. 「미리보기」에서 서면 모양을 보고 「이 버전으로 서면 확정」을 누르면 서면 파일이 되고, 검수를 요청할 수 있습니다. Word로 받아 직접 고쳤다면 「고친 파일 올려 확정」으로 올리면 됩니다.
+        {' '}담당 변호사 이름·작성일·의뢰인 생년월일은 수임 확정·수임약정 서명 뒤 자동으로 채워지고, 서명란에는 {data.signature_url ? <>{data.lawyer_name ?? '담당'} 변호사의 등록 서명이 들어갑니다.</> : <>등록한 서명이 없으면 &lsquo;(인)&rsquo;이 들어갑니다(서명은 「설정」에서 등록).</>}</p>
       {error && <p className="form-error" role="alert">{error}</p>}
+      <input ref={fileRef} type="file" hidden accept=".docx,.doc,.hwp,.hwpx,.pdf"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) uploadEdited(f).catch((err) => setError((err as Error).message)); }} />
+      {uploaded && (
+        <div className="banner banner-good draft-uploaded">
+          <CheckCircle2 size={16} /> <span>직접 고친 「{uploaded}」을 서면 파일로 올렸습니다.</span>
+          {data.can_adopt && <button className="btn btn-primary btn-sm" onClick={() => submitReview().catch((err) => setError((err as Error).message))}>바로 검수 요청</button>}
+        </div>
+      )}
 
       {data.can_generate && (
         <div className="draft-gen">
@@ -206,6 +229,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                     {base && <button className="link-btn" onClick={() => setShowDiff(!showDiff)}><GitCompare size={14} /> {showDiff ? '본문 보기' : `v${base.version}과 비교`}</button>}
                     {current.status === 'ready' && <button className="link-btn" onClick={copy}><Copy size={14} /> {copied ? '복사됨' : '복사'}</button>}
                     {current.status === 'ready' && <a className="link-btn" href={docxUrl(caseId, current.version)}><Download size={14} /> Word</a>}
+                    {current.status === 'ready' && data.can_adopt && <button className="link-btn" onClick={() => fileRef.current?.click()}><Upload size={14} /> 고친 파일 올려 확정</button>}
                     {current.status === 'ready' && <button className="btn btn-primary btn-sm" onClick={() => setPreview(true)}><Eye size={14} /> 미리보기{data.can_adopt && !data.adopted[String(current.version)] ? '·확정' : ''}</button>}
                   </span>
                 </div>
@@ -230,7 +254,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                       {diff.map((l, i) => <span key={i} className={`d-${l.type}`}>{l.type === 'add' ? '+ ' : l.type === 'del' ? '- ' : '  '}{l.text}{'\n'}</span>)}
                     </pre>
                   ) : <p className="sub">본문이 너무 길어 비교를 생략했습니다.</p>
-                ) : <pre className="draft-text">{current.content}</pre>)}
+                ) : <pre className="draft-text">{signText(current.content, !!data.signature_url)}</pre>)}
               </>
             ) : null}
           </div>
@@ -240,7 +264,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
       {preview && current?.status === 'ready' && (
         <DraftPreview caseId={caseId} version={current.version} title={data.template.title} content={current.content} sections={data.template.sections}
           leaks={current.leaks?.length ?? 0} canAdopt={data.can_adopt} adoptedFileId={data.adopted[String(current.version)] ?? null}
-          onAdopt={adopt} onSubmitReview={submitReview} onClose={() => setPreview(false)} />
+          signatureUrl={data.signature_url} onAdopt={adopt} onUploadEdited={uploadEdited} onSubmitReview={submitReview} onClose={() => setPreview(false)} />
       )}
       {data.items.length === 0 && editing && (
         <div className="draft-view">

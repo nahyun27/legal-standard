@@ -1,10 +1,14 @@
 """지시문(system)과 입력(user) 조립.
 
-입력에는 서면 작성에 필요한 것만 넣는다 — 의뢰인 연락처처럼 서면에 쓰지 않는 정보는 보내지 않는다(최소 처리).
+입력에는 서면 작성에 필요한 것만 넣는다(최소 처리). 주민등록번호는 이 서비스가 받지 않으므로 넣을 수 없다.
+소송대리인(법인) 정보와 독촉절차비용은 서버가 넣는다 — 예시 서면의 값을 옮겨 쓰지 않게.
+담당 변호사·작성일·의뢰인 생년월일은 표시로 쓰게 하고 fill.py 가 나중에 채운다.
 """
 
 import json
+from app.core.config import settings
 
+from app.drafting import fill
 from app.drafting.templates import DraftTemplate
 from app.models.case import Case
 from app.models.draft import DraftExemplar
@@ -13,7 +17,13 @@ SYSTEM = """당신은 한국 법무법인의 변호사를 돕는 서면 초안 �
 목표는 이 법인 변호사들이 실제로 쓰는 서면과 구별되지 않는 초안입니다 — 변호사가 고칠 곳이 적을수록 좋은 초안입니다.
 
 지켜야 할 원칙:
-1. 사실은 [사건 정보]와 [문진 답변]에 있는 것만 씁니다. 날짜·금액·이름·주소·장소를 지어내지 않습니다. 필요한데 없는 정보는 [확인 필요: 무엇이 필요한지] 형식으로 그 자리에 남깁니다.
+1. 사실은 [사건 정보]·[대리인 정보]·[문진 답변]에 있는 것만 씁니다. 날짜·금액·이름·주소·장소를 지어내지 않습니다.
+   이 세 곳에 있는 값(법인 주소·전화, 인지대·송달료, 의뢰인 주소 등)은 [확인 필요]로 두지 말고 그대로 씁니다.
+   필요한데 어디에도 없는 정보만 [확인 필요: 무엇이 필요한지] 형식으로 그 자리에 남깁니다. 예시 서면에 있는 연락처·팩스·주소·변호사 이름을 대신 옮기지 않습니다.
+   다음 표시는 시스템이 나중에 실제 값으로 바꿔 넣으니, 값을 짐작해 쓰지 말고 표시를 글자 그대로 씁니다:
+   [담당변호사](담당 변호사 이름), [담당변호사 이메일], [작성일](작성일·신청일·일자), [의뢰인 생년월일](의뢰인의 주민등록번호 자리 — 주민등록번호는 받지 않습니다),
+   [법무법인 정보](서식이 이 표시를 쓰라고 한 곳), [담당변호사 서명](서면 맨 끝 서명란의 담당변호사 이름 바로 뒤 — 서명·날인이 들어갈 자리. '(인)'을 따로 쓰지 않습니다).
+   의뢰인 본인이 직접 내는 서면(track 'self')에는 담당변호사 관련 표시를 쓰지 않습니다.
 2. 법령 조문과 판례 번호는 [인용 허용 목록]에 있는 것만 씁니다. 목록이 비어 있거나 목록에 맞는 근거가 없으면 번호를 쓰지 말고 [근거 법령 확인 필요]로 남깁니다.
 3. [서면 구성]의 섹션 순서와 제목을 따릅니다. 섹션 제목은 한 줄에 따로 씁니다.
 4. [작성 규칙]은 이 법인 변호사들이 초안을 고치며 정한 규칙입니다. 예시 서면과 다르면 [작성 규칙]을 따릅니다(원칙 1·2·5는 언제나 먼저).
@@ -44,6 +54,32 @@ def _case_info(c: Case) -> dict:
     return {k: v for k, v in info.items() if v not in (None, "")}
 
 
+def _won(n) -> str:
+    return f"{int(n):,}원"
+
+
+def _writer_info(c: Case) -> dict:
+    """소송대리인 표시(변호사 명의로 제출하는 사건만). 담당 변호사 이름·이메일은 표시([담당변호사])로 쓰게 하고
+    화면·Word 에서 채운다(app/drafting/fill.py) — 수임 확정 뒤 다시 생성하지 않아도 들어가게."""
+    if c.track == "self":
+        return {}
+    info = {"법인": settings.FIRM_NAME, "주소": settings.FIRM_ADDRESS, "전화": settings.FIRM_TEL, "팩스": settings.FIRM_FAX or None,
+            "담당 변호사": fill.LAWYER, "담당 변호사 이메일": fill.LAWYER_EMAIL}
+    return {k: v for k, v in info.items() if v}
+
+
+def _extra_case_info(c: Case) -> dict:
+    out: dict = {"작성일": fill.DATE}
+    costs = [x for x in (c.costs or []) if x.get("amount")]
+    if costs:
+        out["독촉절차비용·소송비용(결제 때 받은 실비)"] = {**{x["label"]: _won(x["amount"]) for x in costs}, "합계": _won(sum(x["amount"] for x in costs))}
+    r = c.retainer or {}
+    if r.get("address"):
+        out["의뢰인 주소(수임약정에 적은 것)"] = r["address"]
+    out["의뢰인 생년월일"] = fill.CLIENT_BIRTH
+    return out
+
+
 def build(c: Case, tpl: DraftTemplate, exemplars: list[DraftExemplar], base_text: str | None, extra_prompt: str | None,
           rules: list[str] | None = None) -> tuple[str, list[dict]]:
     """긴 예시 서면을 앞에, 이 사건 정보와 지시를 뒤에 둔다(긴 자료 → 질문 순서가 더 잘 따른다)."""
@@ -58,7 +94,10 @@ def build(c: Case, tpl: DraftTemplate, exemplars: list[DraftExemplar], base_text
     parts.append("[서면 구성]\n" + "\n".join(f"### {s.title}\n{s.guidance}" for s in tpl.sections))
     if rules:
         parts.append("[작성 규칙]\n" + "\n".join(f"- {r}" for r in rules))
-    parts.append("[사건 정보]\n" + json.dumps(_case_info(c), ensure_ascii=False, indent=2))
+    parts.append("[사건 정보]\n" + json.dumps({**_case_info(c), **_extra_case_info(c)}, ensure_ascii=False, indent=2))
+    writer = _writer_info(c)
+    if writer:
+        parts.append("[대리인 정보]\n" + json.dumps(writer, ensure_ascii=False, indent=2))
     answers = intake.get("answers") or {}
     parts.append("[문진 답변]\n" + (json.dumps(answers, ensure_ascii=False, indent=2) if answers else "(없음)"))
     if intake.get("facts"):

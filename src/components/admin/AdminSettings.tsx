@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ShieldCheck, Upload } from 'lucide-react';
+import { PenLine, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { MfaSetup, useStaff, useStaffReload } from '@/components/admin/AdminShell';
 import { AdminHead } from '@/components/admin/ui';
-import { api, fmtDate, upload } from '@/lib/api';
+import { API_BASE, api, fmtDate, upload } from '@/lib/api';
 
 interface ConflictList { count: number; updated_at: string | null; sample: { name: string; role: string | null; note: string | null }[] }
 
@@ -16,6 +16,8 @@ export default function AdminSettings() {
   const [error, setError] = useState<string | null>(null);
   const [enrolling, setEnrolling] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const signInput = useRef<HTMLInputElement>(null);
+  const [signVer, setSignVer] = useState(0);  // 새로 올린 서명이 바로 보이게(주소 뒤에 붙여 캐시를 피한다)
 
   const load = useCallback(() => { if (staff.is_admin) api<ConflictList>('/admin/conflict-list').then(setList); }, [staff.is_admin]);
   useEffect(() => { load(); }, [load]);
@@ -32,6 +34,32 @@ export default function AdminSettings() {
       setError((e as Error).message);
     } finally {
       if (fileInput.current) fileInput.current.value = '';
+    }
+  }
+
+  async function uploadSign(files: FileList | null) {
+    const f = files?.[0];
+    if (signInput.current) signInput.current.value = '';
+    if (!f) return;
+    setError(null); setMsg(null);
+    try {
+      await upload('/admin/me/signature', f);
+      setMsg('서명을 등록했습니다. 담당 사건 초안의 서명란에 바로 들어갑니다.');
+      setSignVer((v) => v + 1);
+      reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function deleteSign() {
+    setError(null); setMsg(null);
+    try {
+      await api('/admin/me/signature', { method: 'DELETE' });
+      setMsg('서명을 지웠습니다. 서명란에는 \'(인)\'이 들어갑니다.');
+      reload();
+    } catch (e) {
+      setError((e as Error).message);
     }
   }
 
@@ -54,6 +82,25 @@ export default function AdminSettings() {
           </>
         )}
       </section>
+
+      {staff.is_lawyer && (
+        <section className="admin-card">
+          <h2><PenLine size={17} style={{ verticalAlign: -3 }} /> 내 서명</h2>
+          <p style={{ marginBottom: 10 }}>
+            서명 이미지(PNG)를 올려 두면 내가 담당하는 사건 초안의 맨 끝 서명란에 미리보기·Word·서면 확정 모두 바로 들어갑니다. 없으면 &lsquo;(인)&rsquo;으로 나옵니다.
+          </p>
+          <p className="sub">배경이 투명한 PNG가 가장 깔끔합니다(흰 종이에 서명·날인을 찍어 스캔한 뒤 배경을 지운 것). 2MB 이하.</p>
+          <div className="action-row sign-row">
+            <input ref={signInput} type="file" accept="image/png,.png" hidden onChange={(e) => uploadSign(e.target.files)} />
+            {staff.has_signature && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="sign-preview" src={`${API_BASE}/api/v1/admin/lawyers/${staff.id}/signature?v=${signVer}`} alt="등록한 서명" />
+            )}
+            <button className="btn btn-ghost" onClick={() => signInput.current?.click()}><Upload size={15} /> {staff.has_signature ? '서명 바꾸기' : '서명 PNG 올리기'}</button>
+            {staff.has_signature && <button className="btn btn-ghost" onClick={deleteSign}><Trash2 size={15} /> 지우기</button>}
+          </div>
+        </section>
+      )}
 
       {staff.is_admin && (
         <section className="admin-card">

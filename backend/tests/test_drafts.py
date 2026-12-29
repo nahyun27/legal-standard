@@ -261,3 +261,102 @@ def test_adopt_needs_ack_when_exemplar_words_leak(client, db, fake_llm, checker)
     assert v["leaks"], v
     assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/{v['version']}/adopt", json={}).status_code == 409
     assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/{v['version']}/adopt", json={"ack_leaks": True}).status_code == 200
+
+
+def test_self_track_has_no_attorney_block(client, db):
+    c = Case(user_id=None, service_slug="payment-order", service_name="지급명령 신청", track="self", intake={}, costs=[])
+    _, msgs = prompt.build(c, template_for("payment-order"), [], None, None)
+    assert "[대리인 정보]" not in msgs[0]["text"]
+
+
+def _png(w=200, h=80) -> bytes:
+    import struct
+    import zlib
+
+    raw = b"".join(b"\x00" + b"\xff\xff\xff\x00" * w for _ in range(h))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)  # noqa: E731
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+TOKEN_DRAFT = ("지급명령신청서\n\n채권자 홍길동 ([의뢰인 생년월일])\n채권자의 소송대리인 법무법인(유한) 에스제이파트너스\n담당변호사 [담당변호사]\n"
+               "(이메일: [담당변호사 이메일])\n\n[작성일]\n\n채권자의 소송대리인 담당변호사 [담당변호사] [담당변호사 서명]")
+
+
+def test_tokens_fill_without_regenerating_after_accept_and_sign(client, db, fake_llm):
+    from app.drafting import fill
+
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer, CaseStatus.REVIEWING)
+    lawyer = make_user(client, db, "가상변호", lawyer=True)
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": TOKEN_DRAFT}).status_code == 200
+    text = drafts(client, c.id)["items"][0]["content"]
+    assert "[담당변호사]" in text and fill.today() in text  # 아직 배정 전 — 표시가 그대로 보인다
+
+    c.lawyer_id, lawyer.email = lawyer.id, "lawyer@example.com"
+    c.retainer = {"birth": "900101", "address": "서울 가상구"}
+    db.commit()
+    body = drafts(client, c.id)
+    text = body["items"][0]["content"]
+    assert len(body["items"]) == 1  # 새 버전(AI 호출) 없이
+    assert "담당변호사 가상변호" in text and "(1990. 1. 1.생)" in text and "(이메일: lawyer@example.com)" in text
+    assert "[담당변호사 서명]" in text and body["lawyer_name"] == "가상변호" and body["signature_url"] is None
+    assert db.get(DocumentDraft, body["items"][0]["id"]).content == TOKEN_DRAFT  # 저장된 본문은 표시 그대로
+
+
+def test_birth_text_formats():
+    from app.drafting.fill import birth_text
+
+    assert birth_text("1990-01-01") == "1990. 1. 1.생"
+    assert birth_text("010203") == "2001. 2. 3.생"
+    assert birth_text("123-45-67890") == "사업자등록번호 123-45-67890"
+    assert birth_text("모름") == "모름" and birth_text("") is None
+
+
+def test_lawyer_signature_goes_into_docx(client, db, fake_llm):
+    import io
+    import zipfile
+
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    lawyer = make_user(client, db, "가상변호", lawyer=True)
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": TOKEN_DRAFT}).status_code == 200
+    c.lawyer_id = lawyer.id
+    db.commit()
+
+    # 서명 없음 → '(인)'
+    xml = zipfile.ZipFile(io.BytesIO(client.get(f"/api/v1/admin/cases/{c.id}/drafts/1/docx").content)).read("word/document.xml").decode()
+    assert "(인)" in xml and "[담당변호사 서명]" not in xml and "가상변호" in xml
+
+    assert client.post("/api/v1/admin/me/signature", files={"file": ("s.jpg", b"not a png", "image/jpeg")}).status_code == 400
+    r = client.post("/api/v1/admin/me/signature", files={"file": ("sign.png", _png(), "image/png")})
+    assert r.status_code == 200, r.text
+    assert client.get("/api/v1/admin/me").json()["has_signature"] is True
+    body = drafts(client, c.id)
+    assert body["signature_url"] == f"/api/v1/admin/lawyers/{lawyer.id}/signature"
+    img = client.get(body["signature_url"])
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png"
+
+    z = zipfile.ZipFile(io.BytesIO(client.get(f"/api/v1/admin/cases/{c.id}/drafts/1/docx").content))
+    xml = z.read("word/document.xml").decode()
+    assert "word/media/sign.png" in z.namelist() and 'r:embed="rIdSign"' in xml and "(인)" not in xml
+    assert 'cx="1260000" cy="504000"' in xml  # 200×80 → 높이 1.4cm, 비율 유지
+    assert "rIdSign" in z.read("word/_rels/document.xml.rels").decode()
+
+    # 서면 확정 파일에도 들어간다
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={})
+    assert r.status_code == 200, r.text
+
+    assert client.delete("/api/v1/admin/me/signature").status_code == 200
+    assert drafts(client, c.id)["signature_url"] is None
+
+
+def test_non_lawyer_cannot_upload_signature(client, db):
+    make_user(client, db, "직원", admin=True)
+    assert client.post("/api/v1/admin/me/signature", files={"file": ("sign.png", _png(), "image/png")}).status_code == 403
+
+
+def test_prompt_tells_ai_to_write_tokens():
+    c = Case(user_id=None, service_slug="payment-order", service_name="지급명령 신청", track="atty", intake={}, costs=[])
+    system, msgs = prompt.build(c, template_for("payment-order"), [], None, None)
+    assert "[담당변호사 서명]" in system and "[담당변호사]" in msgs[0]["text"] and "[작성일]" in msgs[0]["text"]
+    assert "[확인 필요]" not in template_for("payment-order").instructions.split("담당변호사")[1][:20]

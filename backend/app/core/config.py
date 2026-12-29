@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     SUSPECT_INTERVIEW_INCLUDED: int = 1  # 피의사건 '수사단계 출석 변호'에 포함된 피의자신문 참여 횟수({{신문참여_횟수}})
     RETAINER_SPECIAL_TERMS: str = "없음."  # {{특약사항}}
     FIRM_NAME: str = "법무법인(유한) 에스제이파트너스"
+    # 서면 초안의 소송대리인 표시(변호사 기본양식에 적힌 그대로). 비어 있는 항목은 초안에 쓰지 않는다
+    FIRM_ADDRESS: str = "서울 중구 한강대로 416, 21층(남대문로5가, 서울스퀘어)"
+    FIRM_TEL: str = "02-598-1645"
+    FIRM_FAX: str = "02-586-7717"
 
     # 관리자 2단계 인증(TOTP). 운영 환경에서는 이 값과 무관하게 항상 켜진다.
     ADMIN_MFA_REQUIRED: bool = False

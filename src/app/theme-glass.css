@@ -814,11 +814,15 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .admin-side { z-index: 40; }
 .admin-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .admin-brand-row .admin-brand { min-width: 0; }
+/* '모두의 변호사'는 한 줄로 — 좁으면 '관리자'를 아래 줄로 내린다 */
+.admin-brand-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.admin-brand-text b { white-space: nowrap; font-weight: 700; }
+.admin-brand-text small { margin-left: 0; }
 .inbox-bell { position: relative; flex: none; }
 .bell-btn { position: relative; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 9px; background: none; color: var(--gray-500); cursor: pointer; }
 .bell-btn:hover, .bell-btn[aria-expanded="true"] { background: var(--gray-100); color: var(--ink); }
 .bell-btn.has-new { color: var(--ink); }
-.bell-badge { position: absolute; top: 2px; right: 1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.bell-badge { position: absolute; top: -2px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #fff; }
 .bell-panel { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: 380px; max-height: min(560px, calc(100dvh - 90px)); overflow-y: auto; overscroll-behavior: contain;
   background: #fff; border: 1px solid var(--gray-200); border-radius: 14px; box-shadow: 0 18px 48px rgba(15, 23, 42, .16); padding: 6px; color: var(--ink); }
 .bell-head { position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 10px 8px; background: #fff; border-bottom: 1px solid var(--gray-100); margin: -6px -6px 4px; border-radius: 14px 14px 0 0; }
@@ -975,6 +979,12 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .dp-foot { background: #fff; border-top: 1px solid var(--gray-200); padding: 12px 20px; display: grid; gap: 8px; }
 .dp-adopt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .dp-adopt .sub { margin-right: auto; font-size: var(--fs-cap); }
+.dp-paper img.dp-sign { height: 1.4cm; max-width: 5cm; object-fit: contain; vertical-align: middle; }
+.draft-uploaded { align-items: center; margin: 10px 0 0; }
+.draft-uploaded span { flex: 1; }
+.sign-row { align-items: center; }
+.sign-preview { height: 64px; max-width: 220px; object-fit: contain; padding: 6px 10px; border: 1px dashed var(--line, #d7dbe3); border-radius: 8px;
+  background: repeating-conic-gradient(#f3f4f6 0 25%, #fff 0 50%) 0 0 / 14px 14px; }
 .dp-ack { flex-basis: 100%; margin: 0; color: var(--warn); font-size: var(--fs-sm); }
 .dp-done { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; font-size: var(--fs-sm); }
 .dp-done .btn { margin-left: auto; }

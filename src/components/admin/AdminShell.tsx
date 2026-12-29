@@ -21,6 +21,8 @@ export interface Staff {
   mfa_passed: boolean;
   mfa_method: 'totp' | 'email' | null;
   mfa_email: string | null;
+  /** 변호사 서명 이미지 등록 여부(초안 서명란에 들어간다) */
+  has_signature?: boolean;
 }
 
 const StaffContext = createContext<{ staff: Staff; reload: () => void } | null>(null);
@@ -89,7 +91,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <div className="admin">
           <aside className="admin-side">
             <div className="admin-brand-row">
-              <Link href="/admin" className="admin-brand"><BrandMark />{FIRM.brand}<small>관리자</small></Link>
+              <Link href="/admin" className="admin-brand"><BrandMark /><span className="admin-brand-text"><b>{FIRM.brand}</b><small>관리자</small></span></Link>
               <InboxBell />
             </div>
             <nav ref={navRef}>

@@ -18,7 +18,7 @@ from app.core.audit import record
 from app.core.config import settings
 from app.core.database import get_db
 from app.core import storage
-from app.drafting import docx, leaks, llm, prompt, service
+from app.drafting import docx, fill, leaks, llm, prompt, service
 from app.drafting.templates import template_for
 from app.models.audit import AuditLog
 from app.models.case import CaseFile, CaseStatus
@@ -32,9 +32,10 @@ router = APIRouter(prefix="/admin", tags=["admin-drafts"])
 DRAFTABLE = (CaseStatus.REVIEWING, CaseStatus.IN_PROGRESS, CaseStatus.LAWYER_REVIEW)
 
 
-def draft_dict(d: DocumentDraft, names: dict[int, str], leak: list[dict] | None = None) -> dict:
+def draft_dict(d: DocumentDraft, names: dict[int, str], leak: list[dict] | None = None, c=None, lawyer=None) -> dict:
+    """content 는 시스템 표시([담당변호사]·[작성일] 등)를 지금 값으로 채워서 준다(fill.py). [담당변호사 서명]은 그대로."""
     return {
-        "id": d.id, "version": d.version, "content": d.content, "source": d.source, "status": d.status, "error": d.error,
+        "id": d.id, "version": d.version, "content": fill.fill(d.content, c, lawyer) if c is not None else d.content, "source": d.source, "status": d.status, "error": d.error,
         "model": d.model, "extra_prompt": d.extra_prompt, "base_version": d.base_version, "exemplar_ids": d.exemplar_ids,
         "flagged_citations": d.flagged_citations, "input_tokens": d.input_tokens, "output_tokens": d.output_tokens,
         "latency_ms": d.latency_ms, "created_by_name": names.get(d.created_by or 0) or ("자동 생성(결제 완료)" if d.source == "ai" and not d.created_by else None), "created_at": d.created_at,
@@ -51,7 +52,8 @@ def _leaks(db: Session, c, rows: list[DocumentDraft]) -> dict[int, list[dict]]:
     exemplars = [e.content for e in db.scalars(select(DraftExemplar).where(DraftExemplar.id.in_(ids))).all()]
     extras = "\n".join(d.extra_prompt for d in rows if d.extra_prompt)
     system, msgs = prompt.build(c, template_for(c.service_slug), [], None, extras or None, service.active_rules(db, c.service_slug))
-    known = system + "\n" + msgs[0]["text"]
+    # 직접 고친 버전에는 채워진 값(담당 변호사 이름 등)이 글자로 들어 있을 수 있다 — 그것도 '이 사건 값'으로 본다
+    known = system + "\n" + msgs[0]["text"] + "\n" + "\n".join(v for v in fill.values(c, fill.lawyer_of(db, c)).values() if v)
     return {d.id: leaks.find(d.content, exemplars, known) for d in rows if d.status == "ready"}
 
 
@@ -82,14 +84,18 @@ def list_drafts(case_id: int, staff: User = Depends(get_staff_user), db: Session
     tpl = template_for(c.service_slug)
     names = _names(db, list(rows))
     found = _leaks(db, c, list(rows))
+    lawyer = fill.lawyer_of(db, c)
     return {
-        "items": [draft_dict(d, names, found.get(d.id)) for d in rows],
+        "items": [draft_dict(d, names, found.get(d.id), c, lawyer) for d in rows],
         "template": {"title": tpl.title, "placeholder": tpl.placeholder, "sections": [s.title for s in tpl.sections],
                      "allowed_citations": list(tpl.allowed_citations)},
         "can_generate": c.status in [s.value for s in DRAFTABLE],
         # 서면 확정(초안 → 서면 파일)은 서면 준비 단계에서만 — 검수 이후에는 서면을 바꿀 수 없다
         "can_adopt": c.status == CaseStatus.IN_PROGRESS,
         "adopted": _adopted(db, c.id),
+        # 담당 변호사의 서명 이미지 — 미리보기의 [담당변호사 서명] 자리에 그린다(없으면 '(인)')
+        "lawyer_name": getattr(lawyer, "name", None),
+        "signature_url": f"/api/v1/admin/lawyers/{lawyer.id}/signature" if lawyer and lawyer.signature_file else None,
     }
 
 
@@ -111,13 +117,25 @@ def _docx_name(c, tpl, version: int) -> str:
     return f"{c.case_no}_{tpl.title}_v{version}.docx"
 
 
+def _docx(db: Session, c, d: DocumentDraft, tpl) -> bytes:
+    """표시를 지금 값으로 채우고, 담당 변호사 서명 이미지가 있으면 서명란에 넣는다."""
+    lawyer = fill.lawyer_of(db, c)
+    sign = None
+    if lawyer and lawyer.signature_file:
+        try:
+            sign = storage.open_path(lawyer.signature_file).read_bytes()
+        except HTTPException:
+            sign = None  # 파일이 사라졌으면 '(인)'으로
+    return docx.build(fill.fill(d.content, c, lawyer), [s.title for s in tpl.sections], sign)
+
+
 @router.get("/cases/{case_id}/drafts/{version}/docx")
 def download_docx(case_id: int, version: int, request: Request, staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> Response:
     """초안을 Word 파일로 받기 — 한글·워드에서 직접 고친 뒤 '서면 올리기'로 올릴 수 있다."""
     c = staff_case(db, case_id)
     d = _ready(db, c.id, version)
     tpl = template_for(c.service_slug)
-    data = docx.build(d.content, [s.title for s in tpl.sections])
+    data = _docx(db, c, d, tpl)
     record(db, "draft.export", actor_id=staff.id, target_type="case", target_id=c.id, detail={"version": version, "format": "docx"}, request=request)
     db.commit()
     name = _docx_name(c, tpl, version)
@@ -142,7 +160,7 @@ def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, 
     if found and not payload.ack_leaks:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=f"예시 서면에서 섞여 든 것 같은 낱말 {len(found)}개가 남아 있습니다. 확인한 뒤 다시 눌러 주세요.")
     tpl = template_for(c.service_slug)
-    data = docx.build(d.content, [s.title for s in tpl.sections])
+    data = _docx(db, c, d, tpl)
     stored = storage.save_bytes(data, ".docx")
     f = CaseFile(case_id=c.id, kind="document", filename=_docx_name(c, tpl, version), stored_name=stored,
                  content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -187,4 +205,4 @@ def save_draft(case_id: int, payload: DraftSaveIn, request: Request, staff: User
     record(db, "draft.save", actor_id=staff.id, target_type="case", target_id=c.id,
            detail={"version": d.version, "base_version": d.base_version, "flagged": len(d.flagged_citations)}, request=request)
     db.commit()
-    return draft_dict(d, {staff.id: staff.name})
+    return draft_dict(d, {staff.id: staff.name}, None, c, fill.lawyer_of(db, c))

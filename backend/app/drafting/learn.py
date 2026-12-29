@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.core import storage
 from app.core.config import settings
 from app.core.timeutil import now
-from app.drafting import deidentify, llm
+from app.drafting import deidentify, fill, llm
 from app.models.case import Case
 from app.models.draft import DocumentDraft, DraftExemplar
 
@@ -124,10 +124,12 @@ def learn_from_final(bind: Engine | Connection, case_id: int) -> bool:
 
         ai = _latest_ai(db, case_id)
         if ai is not None and ai.content.strip():
-            metrics.update(ai_version=ai.version, ai_chars=len(ai.content), kept=kept_ratio(ai.content, final))
+            # AI 본문의 표시([담당변호사] 등)를 최종본과 같은 값으로 채운 뒤 비교한다 — 채운 자리를 '고친 곳'으로 세지 않게
+            ai_text = fill.fill(ai.content, c, fill.lawyer_of(db, c)).replace(fill.SIGN, "")
+            metrics.update(ai_version=ai.version, ai_chars=len(ai_text), kept=kept_ratio(ai_text, final))
             if settings.drafting_enabled:
                 try:
-                    metrics["notes"] = [mask(n, c) for n in notes_from(ai.content, final)]
+                    metrics["notes"] = [mask(n, c) for n in notes_from(ai_text, final)]
                 except (llm.LLMError, llm.DraftingDisabled) as e:
                     metrics["notes_error"] = str(e)[:200]
                 except Exception as e:  # noqa: BLE001

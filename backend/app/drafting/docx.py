@@ -3,6 +3,7 @@
 법원 제출 서면 모양: A4, 여백 위 45mm·좌우 20mm·아래 30mm, 바탕 12pt, 줄 간격 160%.
 첫 줄이 서면 이름이면 가운데 크게, '청구취지'·'소명방법' 같은 소제목과 '○○법원 귀중'은 가운데 굵게.
 화면 미리보기(src/components/admin/DraftPreview.tsx)도 같은 규칙으로 줄을 나눈다 — 바꾸면 둘 다 바꿀 것.
+[담당변호사 서명] 자리에는 변호사가 등록한 서명 PNG 를 글줄 안에 넣는다(높이 1.4cm). 없으면 '(인)'.
 """
 import io
 import re
@@ -10,6 +11,14 @@ import zipfile
 from xml.sax.saxutils import escape
 
 FONT = "바탕"
+SIGN = "[담당변호사 서명]"
+SIGN_H = 504000  # EMU (1.4cm)
+SIGN_MAX_W = 1800000  # EMU (5cm)
+NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+      'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"')
 # 소제목으로 볼 줄(띄어쓰기를 지우고 비교). 템플릿 섹션 제목은 build() 가 더한다.
 HEADINGS = {
     "신청취지", "청구취지", "신청이유", "청구원인", "소명방법", "입증방법", "증거방법", "첨부서류", "당사자", "당사자표시",
@@ -39,15 +48,50 @@ def _run(text: str, *, bold=False, size=24, spacing=0) -> str:
     return f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r>'
 
 
+def png_size(data: bytes) -> tuple[int, int]:
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def _sign_run(n: int, png: bytes) -> str:
+    w, h = png_size(png)
+    cy = SIGN_H
+    cx = min(SIGN_MAX_W, int(cy * w / h)) if w and h else cy * 2
+    if cx == SIGN_MAX_W and w and h:
+        cy = int(cx * h / w)
+    return (f'<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/>'
+            f'<wp:docPr id="{n}" name="서명 {n}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            f'<pic:pic><pic:nvPicPr><pic:cNvPr id="{n}" name="sign.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+            '<pic:blipFill><a:blip r:embed="rIdSign"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+            '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>')
+
+
+def _body_runs(line: str, sign: bytes | None, counter: list[int]) -> str:
+    if SIGN not in line:
+        return _run(line)
+    out = []
+    for i, part in enumerate(line.split(SIGN)):
+        if i:
+            if sign:
+                counter[0] += 1
+                out.append(_sign_run(counter[0], sign))
+            else:
+                out.append(_run("(인)"))
+        if part:
+            out.append(_run(part))
+    return "".join(out)
+
+
 def _p(inner: str, *, jc="both", before=0, after=0) -> str:
     return (f'<w:p><w:pPr><w:spacing w:before="{before}" w:after="{after}" w:line="384" w:lineRule="auto"/>'
             f'<w:jc w:val="{jc}"/></w:pPr>{inner}</w:p>')
 
 
-def body_xml(text: str, extra_headings: set[str]) -> str:
+def body_xml(text: str, extra_headings: set[str], sign: bytes | None = None) -> str:
     lines = text.replace("\r\n", "\n").split("\n")
     first = next((i for i, l in enumerate(lines) if l.strip()), 0)
     out = []
+    counter = [0]
     for i, raw in enumerate(lines):
         line = raw.strip("#* ").rstrip() if raw.lstrip().startswith(("#", "**")) else raw.rstrip()
         k = kind(line, i - first, extra_headings)
@@ -60,16 +104,18 @@ def body_xml(text: str, extra_headings: set[str]) -> str:
         elif k == "court":
             out.append(_p(_run(line.strip(), bold=True, size=28), jc="center", before=240))
         else:
-            out.append(_p(_run(line)))
+            out.append(_p(_body_runs(line, sign, counter)))
     return "".join(out)
 
 
-def build(text: str, section_titles: list[str] | tuple[str, ...] = ()) -> bytes:
+def build(text: str, section_titles: list[str] | tuple[str, ...] = (), signature: bytes | None = None) -> bytes:
+    """signature: 서명 PNG. None 이면 [담당변호사 서명] 자리에 '(인)'."""
     extra = {re.sub(r"\s+", "", t) for t in section_titles}
+    sign = signature if signature and SIGN in text else None
     document = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
-        + body_xml(text, extra)
+        '<w:document ' + NS + '><w:body>'
+        + body_xml(text, extra, sign)
         + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
           '<w:pgMar w:top="2551" w:right="1134" w:bottom="1701" w:left="1134" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr>'
           '</w:body></w:document>'
@@ -86,6 +132,7 @@ def build(text: str, section_titles: list[str] | tuple[str, ...] = ()) -> bytes:
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Default Extension="png" ContentType="image/png"/>'
         '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
         '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
         '</Types>'
@@ -100,7 +147,8 @@ def build(text: str, section_titles: list[str] | tuple[str, ...] = ()) -> bytes:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-        '</Relationships>'
+        + ('<Relationship Id="rIdSign" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/sign.png"/>' if sign else '')
+        + '</Relationships>'
     )
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -109,4 +157,6 @@ def build(text: str, section_titles: list[str] | tuple[str, ...] = ()) -> bytes:
         z.writestr("word/document.xml", document)
         z.writestr("word/_rels/document.xml.rels", doc_rels)
         z.writestr("word/styles.xml", styles)
+        if sign:
+            z.writestr("word/media/sign.png", sign)
     return buf.getvalue()

@@ -53,6 +53,14 @@ def save_bytes(data: bytes, ext: str) -> str:
     return stored
 
 
+def remove(stored_name: str) -> None:
+    """서버가 바꿔 끼운 파일(예: 변호사 서명) 지우기. 없으면 조용히 넘어간다."""
+    try:
+        (_root() / stored_name).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def open_path(stored_name: str) -> Path:
     path = _root() / stored_name
     if not path.is_file():
