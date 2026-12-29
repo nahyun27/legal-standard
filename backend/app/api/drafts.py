@@ -31,7 +31,7 @@ def draft_dict(d: DocumentDraft, names: dict[int, str], leak: list[dict] | None 
         "id": d.id, "version": d.version, "content": d.content, "source": d.source, "status": d.status, "error": d.error,
         "model": d.model, "extra_prompt": d.extra_prompt, "base_version": d.base_version, "exemplar_ids": d.exemplar_ids,
         "flagged_citations": d.flagged_citations, "input_tokens": d.input_tokens, "output_tokens": d.output_tokens,
-        "latency_ms": d.latency_ms, "created_by_name": names.get(d.created_by or 0), "created_at": d.created_at,
+        "latency_ms": d.latency_ms, "created_by_name": names.get(d.created_by or 0) or ("자동 생성(결제 완료)" if d.source == "ai" and not d.created_by else None), "created_at": d.created_at,
         "leaks": leak or [],
     }
 

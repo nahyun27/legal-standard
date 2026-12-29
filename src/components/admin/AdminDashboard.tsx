@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useStaff } from '@/components/admin/AdminShell';
+import { FeedList, useInbox, type TodoItem } from '@/components/admin/Inbox';
 import { AdminHead, PROVIDER, StatusPill } from '@/components/admin/ui';
 import { api, fmtDate } from '@/lib/api';
 import { won } from '@/lib/format';
@@ -28,6 +29,7 @@ export default function AdminDashboard() {
   const staff = useStaff();
   const [s, setS] = useState<Stats | null>(null);
   const [mine, setMine] = useState<CaseRow[]>([]);
+  const { data: inbox, refresh, seen, markSeen } = useInbox();
 
   useEffect(() => {
     api<Stats>('/admin/stats').then(setS);
@@ -36,15 +38,58 @@ export default function AdminDashboard() {
 
   if (!s) return <div className="spinner" />;
 
+  const todo = inbox?.todo ?? [];
+  const work = todo.filter((i) => i.tone !== 'info');
+  const later = todo.filter((i) => i.tone === 'info');
+
   return (
     <>
-      <AdminHead title="대시보드" sub={`${new Date().toLocaleDateString('ko-KR', { dateStyle: 'full' })}`} />
+      <AdminHead title="대시보드" sub={`${new Date().toLocaleDateString('ko-KR', { dateStyle: 'full' })}`}>
+        <button type="button" className="btn btn-ghost btn-sm dash-refresh" onClick={refresh} title="다시 불러오기">
+          <RefreshCw size={14} /> {inbox ? `${new Date(inbox.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 기준` : '불러오는 중'}
+        </button>
+      </AdminHead>
 
-      {s.cases.overdue > 0 && (
-        <Link href="/admin/cases?status=open" className="banner banner-warn" style={{ display: 'flex' }}>
-          <AlertTriangle size={18} /> 표준 납기를 넘긴 사건이 {s.cases.overdue}건 있습니다.
-        </Link>
-      )}
+      <div className="dash-grid">
+        <section className="admin-card todo-card">
+          <h2>처리할 일 {work.length > 0 && <span className="todo-total">{inbox?.total}건</span>}</h2>
+          {!inbox ? <div className="spinner" /> : work.length === 0 ? (
+            <div className="todo-clear"><CheckCircle2 size={22} /><div><b>지금 처리할 사건이 없습니다.</b><span>새 결제·자료가 들어오면 여기와 왼쪽 위 알림에 바로 뜹니다.</span></div></div>
+          ) : (
+            <div className="todo-list">{work.map((i) => <Todo key={i.key} i={i} />)}</div>
+          )}
+          {later.length > 0 && (
+            <>
+              <h3 className="sub-h todo-later-h">틈날 때</h3>
+              <div className="todo-list is-later">{later.map((i) => <Todo key={i.key} i={i} />)}</div>
+            </>
+          )}
+        </section>
+
+        <section className="admin-card feed-card">
+          <h2>새 소식 <span className="sub">고객이 한 일 · 자동 처리 · 최근 2주</span></h2>
+          {inbox ? <FeedList items={inbox.feed} seen={seen} /> : <div className="spinner" />}
+          {inbox && inbox.feed.some((f) => !seen || new Date(f.at) > new Date(seen)) && (
+            <button type="button" className="btn btn-ghost btn-sm feed-read" onClick={markSeen}>모두 읽음으로</button>
+          )}
+        </section>
+      </div>
+
+      <h2 className="dash-section-h">현황</h2>
+      <section className="admin-card">
+        <h2>단계별 사건</h2>
+        <div className="pipeline">
+          {PIPELINE.map((st) => (
+            <Link key={st} href={`/admin/cases?status=${st}`} className="pipe">
+              <StatusPill status={st} label={s.status_labels[st]} />
+              <b>{s.cases.by_status[st] ?? 0}</b>
+            </Link>
+          ))}
+        </div>
+        <p className="sub" style={{ marginTop: 10 }}>
+          완료 {s.cases.by_status.delivered ?? 0} · 불성립(환불) {s.cases.by_status.rejected ?? 0} · 결제 대기 {s.cases.by_status.pending_payment ?? 0}
+        </p>
+      </section>
 
       <div className="kpis">
         <div className="kpi"><small>진행 중 사건</small><b>{s.cases.open}</b><span>오늘 결제 {s.cases.paid_today}건</span></div>
@@ -60,21 +105,6 @@ export default function AdminDashboard() {
           <Goal label="납기 준수율" value={s.kpi.on_time_rate} unit="%" goal="95% 이상" ok={s.kpi.on_time_rate !== null && s.kpi.on_time_rate >= 95} n={`완료 ${s.kpi.delivered_30d}건`} />
           <Goal label="다음 단계 전환율" value={s.kpi.followup_rate} unit="%" goal="25% 이상" ok={s.kpi.followup_rate !== null && s.kpi.followup_rate >= 25} n={`후속 결제 ${s.kpi.followups}건`} />
         </div>
-      </section>
-
-      <section className="admin-card">
-        <h2>처리 대기</h2>
-        <div className="pipeline">
-          {PIPELINE.map((st) => (
-            <Link key={st} href={`/admin/cases?status=${st}`} className="pipe">
-              <StatusPill status={st} label={s.status_labels[st]} />
-              <b>{s.cases.by_status[st] ?? 0}</b>
-            </Link>
-          ))}
-        </div>
-        <p className="sub" style={{ marginTop: 10 }}>
-          완료 {s.cases.by_status.delivered ?? 0} · 불성립(환불) {s.cases.by_status.rejected ?? 0} · 결제 대기 {s.cases.by_status.pending_payment ?? 0}
-        </p>
       </section>
 
       {staff.is_lawyer && (
@@ -108,6 +138,36 @@ export default function AdminDashboard() {
         </section>
       )}
     </>
+  );
+}
+
+function Todo({ i }: { i: TodoItem }) {
+  const more = i.count - i.cases.length;
+  return (
+    <div className={`todo t-${i.tone}`}>
+      <div className="todo-head">
+        <span className="todo-dot" aria-hidden />
+        <b>{i.title}</b>
+        <span className="todo-n">{i.count}건</span>
+        <Link href={i.href} className="todo-more">{i.cases.length ? '모두 보기' : '바로 가기'} <ArrowRight size={13} /></Link>
+      </div>
+      <p className="todo-desc">{i.desc}</p>
+      {i.cases.length > 0 && (
+        <ul className="todo-cases">
+          {i.cases.map((c) => (
+            <li key={c.id}>
+              <Link href={`/admin/cases/${c.id}`}>
+                <span className="cno">{c.case_no}</span>
+                <span className="who">{c.client ?? '—'}</span>
+                <span className="svc">{c.service}</span>
+                {c.note && <em>{c.note}</em>}
+              </Link>
+            </li>
+          ))}
+          {more > 0 && <li className="todo-rest"><Link href={i.href}>외 {more}건 더 보기</Link></li>}
+        </ul>
+      )}
+    </div>
   );
 }
 

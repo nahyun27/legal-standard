@@ -6,7 +6,7 @@
 
 import secrets
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,6 +24,7 @@ from app.core.fees import quote
 from app.core.notify import notify
 from app.core.payments import mark_paid
 from app.core.timeutil import aware, business_days_between, now
+from app.drafting import service as draft_service
 from app.models.case import Case, CaseFile, CaseStatus, Charge, Payment
 from app.models.user import User
 from app.schemas.case import ConfirmIn, IntakeIn, PaymentStartIn, RetainerSignIn
@@ -394,7 +395,7 @@ def start_charge_payment(case_id: int, charge_id: int, payload: PaymentStartIn, 
 
 
 @router.post("/payments/confirm")
-def confirm_payment(payload: ConfirmIn, request: Request, user: User = Depends(get_onboarded_user), db: Session = Depends(get_db)) -> dict:
+def confirm_payment(payload: ConfirmIn, request: Request, background: BackgroundTasks, user: User = Depends(get_onboarded_user), db: Session = Depends(get_db)) -> dict:
     p = db.scalar(select(Payment).where(Payment.order_id == payload.order_id))
     if p is None or p.case.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="결제 정보를 찾을 수 없습니다.")
@@ -420,11 +421,12 @@ def confirm_payment(payload: ConfirmIn, request: Request, user: User = Depends(g
     db.commit()
     if not p.charge:
         notify(db, user, "paid", c)
+        start_auto_draft(db, c, background)
     return case_for_customer(c, db)
 
 
 @router.post("/payments/webhook")
-async def toss_webhook(request: Request, db: Session = Depends(get_db)) -> dict:
+async def toss_webhook(request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> dict:
     """토스 결제 상태 변경 웹훅. 결제창에서 결제는 됐는데 고객이 성공 페이지에 오기 전에 창을 닫으면 승인 API 가
     호출되지 않는다 — 그 결제를 여기서(또는 app.cli reconcile-payments 대조 작업에서) 반영한다.
     웹훅 본문은 위조될 수 있으므로 믿지 않고, orderId 로 토스에 직접 다시 조회한 결과만 반영한다."""
@@ -438,11 +440,28 @@ async def toss_webhook(request: Request, db: Session = Depends(get_db)) -> dict:
     p = db.scalar(select(Payment).where(Payment.order_id == order_id))
     if p is None:
         return {"status": "ignored"}
-    sync_payment(db, p, via="webhook")
+    sync_payment(db, p, via="webhook", background=background)
     return {"status": "ok"}
 
 
-def sync_payment(db: Session, p: Payment, *, via: str) -> str:
+def start_auto_draft(db: Session, c: Case, background: BackgroundTasks | None) -> None:
+    """결제 완료 → 첫 AI 초안 자동 생성. 요청 안이면 응답 뒤 백그라운드로, 대조 작업(CLI)이면 그 자리에서 채운다.
+    초안이 실패해도 결제 처리에는 영향이 없다."""
+    try:
+        draft_id = draft_service.auto_start(db, c)
+    except Exception:  # noqa: BLE001
+        logger.exception("auto draft start failed case=%s", c.id)
+        db.rollback()
+        return
+    if draft_id is None:
+        return
+    if background is not None:
+        background.add_task(draft_service.run_ai, db.get_bind(), draft_id)
+    else:
+        draft_service.run_ai(db.get_bind(), draft_id)
+
+
+def sync_payment(db: Session, p: Payment, *, via: str, background: BackgroundTasks | None = None) -> str:
     """토스의 실제 결제 상태로 맞춘다. 반환: paid | canceled | unchanged | mismatch"""
     data = toss.get_by_order(p.order_id)
     if not data:
@@ -459,6 +478,7 @@ def sync_payment(db: Session, p: Payment, *, via: str) -> str:
         db.commit()
         if not p.charge:
             notify(db, db.get(User, p.case.user_id), "paid", p.case)
+            start_auto_draft(db, p.case, background)
         return "paid"
     if st in ("CANCELED", "PARTIAL_CANCELED") and p.status == "done":
         p.status, p.canceled_at, p.cancel_reason = "canceled", now(), f"결제사에서 취소됨({via})"

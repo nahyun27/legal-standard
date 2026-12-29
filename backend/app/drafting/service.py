@@ -90,7 +90,7 @@ def save_human(db: Session, c: Case, content: str, base_version: int | None, use
     return d
 
 
-def start_ai(db: Session, c: Case, extra_prompt: str | None, base_version: int | None, user_id: int) -> DocumentDraft:
+def start_ai(db: Session, c: Case, extra_prompt: str | None, base_version: int | None, user_id: int | None) -> DocumentDraft:
     d = DocumentDraft(
         case_id=c.id, version=next_version(db, c.id), content="", source="ai", status="generating",
         model=llm.model_name(), extra_prompt=extra_prompt or None, base_version=base_version,
@@ -99,6 +99,25 @@ def start_ai(db: Session, c: Case, extra_prompt: str | None, base_version: int |
     db.add(d)
     db.flush()
     return d
+
+
+def auto_start(db: Session, c: Case) -> int | None:
+    """결제 완료 직후 첫 AI 초안을 자동으로 시작한다(변호사가 사건을 열 때 이미 초안이 있게).
+    AI 가 꺼져 있거나, 개별 견적 상품(심화 상담)이거나, 이미 초안이 있으면 하지 않는다. 시작했으면 버전 id."""
+    from app.core.audit import record
+    from app.core.catalog import get_product
+    from app.models.case import CaseStatus
+
+    product = get_product(c.service_slug)
+    if not settings.drafting_enabled or c.status != CaseStatus.REVIEWING or product is None or product.is_quote:
+        return None
+    if db.scalar(select(DocumentDraft.id).where(DocumentDraft.case_id == c.id).limit(1)):
+        return None
+    d = start_ai(db, c, None, None, None)
+    record(db, "draft.generate", actor_id=None, target_type="case", target_id=c.id,
+           detail={"version": d.version, "model": d.model, "auto": True})
+    db.commit()
+    return d.id
 
 
 def run_ai(bind: Engine | Connection, draft_id: int) -> None:

@@ -1,17 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Download, FileText, Paperclip, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Check, Download, FileText, Paperclip, ShieldCheck } from 'lucide-react';
 import { useStaff } from '@/components/admin/AdminShell';
 import DraftPanel from '@/components/admin/DraftPanel';
+import IntakeAnswers from '@/components/admin/IntakeAnswers';
 import { useReason } from '@/components/admin/ReasonDialog';
-import { ACTION_LABEL, AdminHead, StatusPill } from '@/components/admin/ui';
+import { ACTION_LABEL, StatusPill } from '@/components/admin/ui';
 import { api, fileUrl, fmtDate, fmtSize, upload, type Charge, type CostLine } from '@/lib/api';
 import { won } from '@/lib/format';
 
 interface Detail {
-  id: number; case_no: string; service_name: string; status: string; status_label: string;
+  id: number; case_no: string; service_slug: string; service_name: string; status: string; status_label: string;
   client_name: string | null; opponent_name: string | null; total: number; fee: number; vat: number; costs: CostLine[];
   claim_amount: number | null; units: number;
   intake: { client_name?: string; phone?: string; facts?: string; answers?: Record<string, string>; screening?: Record<string, string> };
@@ -38,6 +39,13 @@ interface Detail {
 const PAY_STATUS: Record<string, string> = { ready: '결제 시도', done: '결제 완료', canceled: '환불', failed: '실패' };
 const NOTIFY_EVENT: Record<string, string> = { paid: '결제 완료', accepted: '수임 확정', rejected: '불성립·환불', delivered: '발송 완료', reminder: '결제 대기 안내', quoted: '견적 안내', retainer: '수임약정 서명 요청', charge: '추가 요금 청구' };
 const NOTIFY_STATUS: Record<string, string> = { sent: '발송', skipped: '미발송(채널 없음)', failed: '실패' };
+
+// 진행 단계(기획서 IX 공정) — 사건 상태가 몇 번째 단계인지, 각 단계가 끝난 시각
+const STEPS: { label: string; done: keyof Detail | null }[] = [
+  { label: '결제', done: 'paid_at' }, { label: '수임 검토', done: 'accepted_at' }, { label: '서면 준비', done: 'submitted_at' },
+  { label: '변호사 검수', done: 'approved_at' }, { label: '발송·제출', done: 'delivered_at' },
+];
+const STEP_AT: Record<string, number> = { pending_payment: 0, reviewing: 1, in_progress: 2, lawyer_review: 3, approved: 4, delivered: 5 };
 
 interface Citation { kind: string; ref: string; status: 'found' | 'not_found' | 'unknown'; message: string }
 
@@ -100,19 +108,64 @@ export default function AdminCaseDetail({ id }: { id: number }) {
   const evidence = c.files.filter((f) => f.kind === 'evidence');
   const latestDoc = docs[docs.length - 1];
   const lawyerOnly = !staff.is_lawyer && <p className="sub">이 단계는 변호사만 처리할 수 있습니다.</p>;
+  const answered = Object.keys(c.intake.answers ?? {}).length;
+  const intakeCard = (
+    <section className="admin-card" id="intake">
+      <h2>문진 <span className="sub">답한 질문 {answered}개</span></h2>
+      <IntakeAnswers slug={c.service_slug} facts={c.intake.facts} answers={c.intake.answers} screening={c.intake.screening} />
+    </section>
+  );
 
   return (
     <>
       <Link href="/admin/cases" className="sub">← 사건 목록</Link>
-      <AdminHead title={`${c.case_no} · ${c.service_name}`} sub={`접수 ${fmtDate(c.created_at, true)}${c.source ? ` · 유입 ${c.source}` : ''}`}>
-        <StatusPill status={c.status} label={c.status_label} />
-      </AdminHead>
+      <header className="case-head">
+        <div className="case-title">
+          <small>{c.case_no} · 접수 {fmtDate(c.created_at, true)}{c.source ? ` · 유입 ${c.source}` : ''}</small>
+          <h1>{c.service_name} <StatusPill status={c.status} label={c.status_label} /></h1>
+        </div>
+        <dl className="case-facts">
+          <div><dt>의뢰인</dt><dd>{c.intake.client_name ?? '—'} <span className="sub">{c.intake.phone}</span>{c.client && <Link href={`/admin/users/${c.client.id}`} className="sub"> 회원 #{c.client.id}</Link>}</dd></div>
+          <div><dt>상대방</dt><dd>{c.opponent_name ?? '—'}</dd></div>
+          {c.claim_amount !== null && <div><dt>청구 금액</dt><dd>{won(c.claim_amount)}</dd></div>}
+          {c.units > 1 && <div><dt>개수</dt><dd>{c.units}개</dd></div>}
+          <div><dt>결제</dt><dd>{c.paid_at ? won(c.total) : <span className="sub">미결제</span>}</dd></div>
+          <div><dt>담당</dt><dd>{c.lawyer_name ?? <span className="sub">미배정</span>}</dd></div>
+          <div><dt>납기</dt><dd className={c.overdue ? 'overdue' : ''}>{c.due_at ? `${fmtDate(c.due_at)}${c.overdue ? ' (지남)' : ''}` : <span className="sub">수임 확정 때 정해짐</span>}</dd></div>
+        </dl>
+        {c.status in STEP_AT ? (
+          <ol className="case-steps" aria-label="진행 단계">
+            {STEPS.map((st, i) => {
+              const at = STEP_AT[c.status];
+              const state = i < at ? 'done' : i === at ? 'now' : 'wait';
+              const when = st.done ? (c[st.done] as string | null) : null;
+              return (
+                <li key={st.label} className={`is-${state}`} aria-current={state === 'now' ? 'step' : undefined}>
+                  <span className="dot">{state === 'done' ? <Check size={12} strokeWidth={3} /> : i + 1}</span>
+                  <span className="lbl">{st.label}<small>{state === 'done' && when ? fmtDate(when) : state === 'now' ? '지금' : ''}</small></span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className={`case-ended s-${c.status}`}>{c.status === 'rejected' ? `수임 불성립·환불 — ${c.reject_reason ?? ''}` : '접수 취소된 사건입니다.'}</p>
+        )}
+      </header>
+      <nav className="case-jump" aria-label="이 사건의 구역">
+        <a href="#todo">지금 할 일</a>
+        <a href="#intake">문진</a>
+        {!['pending_payment', 'canceled'].includes(c.status) && <a href="#drafts">서면 초안</a>}
+        <a href="#files">파일 {c.files.length > 0 && <b>{c.files.length}</b>}</a>
+        {(c.retainer || c.addons.length > 0 || c.charges.length > 0) && <a href="#retainer">수임약정{c.retainer && !c.retainer.signed_at ? <i className="dot-warn" aria-label="미서명" /> : null}</a>}
+        <a href="#money">금액</a>
+        <a href="#logs">처리 기록</a>
+      </nav>
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <div className="admin-grid">
         <div className="admin-col">
           {/* ── 지금 할 일 ── */}
-          <section className="admin-card action-card">
+          <section className="admin-card action-card" id="todo">
             <h2>지금 할 일</h2>
 
             {c.status === 'pending_payment' && <p className="sub">고객 결제를 기다리고 있습니다.</p>}
@@ -244,10 +297,13 @@ export default function AdminCaseDetail({ id }: { id: number }) {
             {c.status === 'rejected' && <p>수임 불성립: {c.reject_reason}</p>}
           </section>
 
-          {!['pending_payment', 'canceled'].includes(c.status) && <DraftPanel caseId={c.id} onChange={load} />}
+          {/* 수임 검토 때는 문진을 먼저 읽고, 그 뒤 단계에서는 초안 작업이 먼저 */}
+          {c.status === 'reviewing' || c.status === 'pending_payment' ? intakeCard : null}
+          {!['pending_payment', 'canceled'].includes(c.status) && <div id="drafts" className="case-anchor"><DraftPanel caseId={c.id} onChange={load} /></div>}
+          {c.status === 'reviewing' || c.status === 'pending_payment' ? null : intakeCard}
 
           {(c.retainer || c.addons.length > 0 || c.charges.length > 0) && (
-            <section className="admin-card">
+            <section className="admin-card" id="retainer">
               <h2>수임약정 · 추가 요금</h2>
               {c.retainer && (
                 <p style={{ marginBottom: 12 }}>
@@ -304,20 +360,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
             </section>
           )}
 
-          <section className="admin-card">
-            <h2>문진</h2>
-            <dl className="profile" style={{ gridTemplateColumns: '90px 1fr' }}>
-              <dt>의뢰인</dt><dd>{c.intake.client_name} · {c.intake.phone}{c.client && <> (<Link href={`/admin/users/${c.client.id}`}>회원 #{c.client.id}</Link>)</>}</dd>
-              <dt>상대방</dt><dd>{c.opponent_name ?? '—'}</dd>
-              {c.claim_amount !== null && <><dt>청구 금액</dt><dd>{won(c.claim_amount)}</dd></>}
-              <dt>사실관계</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{c.intake.facts || '—'}</dd>
-              {c.units > 1 && <><dt>개수</dt><dd>{c.units}개</dd></>}
-              {Object.entries(c.intake.answers ?? {}).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
-              {Object.entries(c.intake.screening ?? {}).map(([k, v]) => <Fragment key={`s-${k}`}><dt>수임 조건 {k}</dt><dd>{v}</dd></Fragment>)}
-            </dl>
-          </section>
-
-          <section className="admin-card">
+          <section className="admin-card" id="files">
             <h2>파일</h2>
             <h3 className="sub-h">서면 ({docs.length})</h3>
             {docs.length === 0 ? <p className="sub">아직 없음</p> : docs.map((f) => (
@@ -337,17 +380,16 @@ export default function AdminCaseDetail({ id }: { id: number }) {
 
         <div className="admin-col">
           <section className="admin-card">
-            <h2>요약</h2>
-            <dl className="profile" style={{ gridTemplateColumns: '80px 1fr' }}>
-              <dt>담당</dt><dd>{c.lawyer_name ?? '—'}</dd>
-              <dt>납기</dt><dd className={c.overdue ? 'overdue' : ''}>{fmtDate(c.due_at)}{c.overdue && ' (초과)'}</dd>
-              <dt>결제</dt><dd>{fmtDate(c.paid_at, true)}</dd>
-              <dt>수임</dt><dd>{fmtDate(c.accepted_at, true)}</dd>
-              <dt>검수 요청</dt><dd>{fmtDate(c.submitted_at, true)}</dd>
-              <dt>검수 완료</dt><dd>{fmtDate(c.approved_at, true)}{c.reviewer_name ? ` · ${c.reviewer_name}` : ''}{c.review_seconds ? ` · 검수 ${Math.round(c.review_seconds / 60)}분` : ''}</dd>
-              {c.parent && <><dt>이전 사건</dt><dd><Link href={`/admin/cases/${c.parent.id}`}>{c.parent.case_no}</Link> {c.parent.service_name}</dd></>}
-              {c.children.length > 0 && <><dt>후속 사건</dt><dd>{c.children.map((x) => <div key={x.id}><Link href={`/admin/cases/${x.id}`}>{x.case_no}</Link> {x.service_name} · {x.status_label}</div>)}</dd></>}
-            </dl>
+            <h2>진행 일정</h2>
+            <ol className="case-timeline">
+              {([['접수', c.created_at], ['결제', c.paid_at], ['수임 확정', c.accepted_at], ['검수 요청', c.submitted_at],
+                 ['검수 완료', c.approved_at], ['발송·제출', c.delivered_at]] as const).map(([l, at]) => (
+                <li key={l} className={at ? 'is-done' : ''}><span>{l}</span><time>{at ? fmtDate(at, true) : '—'}</time></li>
+              ))}
+            </ol>
+            {(c.reviewer_name || c.review_seconds) && <p className="sub" style={{ marginTop: 8 }}>검수 {c.reviewer_name ?? ''}{c.review_seconds ? ` · ${Math.round(c.review_seconds / 60)}분` : ''}</p>}
+            {c.parent && <p className="sub" style={{ marginTop: 8 }}>이전 사건 <Link href={`/admin/cases/${c.parent.id}`}>{c.parent.case_no}</Link> {c.parent.service_name}</p>}
+            {c.children.length > 0 && <div className="sub" style={{ marginTop: 8 }}>후속 사건 {c.children.map((x) => <div key={x.id}><Link href={`/admin/cases/${x.id}`}>{x.case_no}</Link> {x.service_name} · {x.status_label}</div>)}</div>}
           </section>
 
           <section className="admin-card">
@@ -364,7 +406,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
             )}
           </section>
 
-          <section className="admin-card">
+          <section className="admin-card" id="money">
             <h2>금액</h2>
             <table className="table compact">
               <tbody>
@@ -382,7 +424,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
             ))}
           </section>
 
-          <section className="admin-card">
+          <section className="admin-card" id="logs">
             <h2>처리 기록</h2>
             <form className="memo" onSubmit={async (e) => { e.preventDefault(); if (memo.trim()) { await act('notes', { text: memo }); setMemo(''); } }}>
               <input value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="내부 메모 (고객에게 보이지 않음)" />

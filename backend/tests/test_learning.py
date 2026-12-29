@@ -32,6 +32,8 @@ def approve_with_final(client, db, final_name="지급명령신청서.txt", final
     pay(client, c["id"])
     lawyer = make_user(client, db, "변호사", lawyer=True)
     assert client.post(f"/api/v1/admin/cases/{c['id']}/accept", json={"lawyer_id": lawyer.id, "conflict_checked": True}).status_code == 200
+    db.query(DocumentDraft).filter_by(case_id=c["id"]).delete()  # 결제 때 자동으로 만든 초안은 빼고 시험할 초안만 둔다
+    db.commit()
     if ai:
         db.add(DocumentDraft(case_id=c["id"], version=1, content=ai, source="ai", status="ready", exemplar_ids=[], flagged_citations=[]))
         db.commit()

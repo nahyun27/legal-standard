@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { BarChart3, ClipboardList, ExternalLink, FileText, ListChecks, LayoutDashboard, LogOut, MessageSquareQuote, Receipt, ScrollText, Settings, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import BrandMark from '@/components/BrandMark';
+import { InboxBell, InboxProvider, useInbox } from '@/components/admin/Inbox';
 import { ReasonProvider } from '@/components/admin/ReasonDialog';
 import { api } from '@/lib/api';
 import { FIRM } from '@/lib/site';
@@ -83,16 +84,20 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   return (
     <StaffContext.Provider value={{ staff, reload: load }}>
+      <InboxProvider staffId={staff.id}>
       <ReasonProvider>
         <div className="admin">
           <aside className="admin-side">
-            <Link href="/admin" className="admin-brand"><BrandMark />{FIRM.brand}<small>관리자</small></Link>
+            <div className="admin-brand-row">
+              <Link href="/admin" className="admin-brand"><BrandMark />{FIRM.brand}<small>관리자</small></Link>
+              <InboxBell />
+            </div>
             <nav ref={navRef}>
               {NAV.filter((n) => !n.adminOnly || staff.is_admin).map(({ href, label, icon: Icon, exact }) => {
                 const active = exact ? pathname === href : pathname.startsWith(href);
                 return (
                   <Link key={href} href={href} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>
-                    <Icon size={17} />{label}
+                    <Icon size={17} />{label}{href === '/admin' && <TodoCount />}
                   </Link>
                 );
               })}
@@ -108,8 +113,16 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           <main className="admin-main">{children}</main>
         </div>
       </ReasonProvider>
+      </InboxProvider>
     </StaffContext.Provider>
   );
+}
+
+/** 메뉴 '대시보드' 옆 처리할 일 수(급한 일이 있으면 빨간색) */
+function TodoCount() {
+  const { data } = useInbox();
+  if (!data || data.total === 0) return null;
+  return <span className={`nav-count${data.urgent ? ' is-urgent' : ''}`} aria-label={`처리할 일 ${data.total}건`}>{data.total}</span>;
 }
 
 /** 2단계 인증 등록 또는 확인. 방식은 인증 앱(QR) 또는 이메일 코드. 설정 화면의 자발적 등록에서도 MfaSetup 을 쓴다. */

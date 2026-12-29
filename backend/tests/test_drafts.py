@@ -190,3 +190,30 @@ def test_pick_exemplars_prefers_similar_case(db, checker):
     assert [e.title for e in pick_exemplars(db, "payment-order")] == ["보증금", "물품대금", "대여금"]
     # 자리표시·숫자는 비교에서 뺀다
     assert not retrieve.terms("[갑] [주소] 2026 10000")
+
+
+def test_payment_starts_first_ai_draft_automatically(client, db, fake_llm):
+    from tests.test_cases import new_case, pay
+
+    make_user(client, db, "고객")
+    case = new_case(client)
+    r = pay(client, case["id"])
+    assert r.status_code == 200 and r.json()["status"] == "reviewing"
+    rows = db.query(DocumentDraft).filter_by(case_id=case["id"]).all()
+    assert len(rows) == 1 and rows[0].source == "ai" and rows[0].status == "ready" and rows[0].created_by is None
+    log = db.query(AuditLog).filter_by(action="draft.generate", target_id=case["id"]).one()
+    assert log.detail["auto"] is True
+
+    make_user(client, db, "변호사", lawyer=True)
+    item = drafts(client, case["id"])["items"][0]
+    assert item["created_by_name"] == "자동 생성(결제 완료)"
+
+
+def test_no_auto_draft_when_ai_off(client, db, monkeypatch):
+    from tests.test_cases import new_case, pay
+
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "")
+    make_user(client, db, "고객")
+    case = new_case(client)
+    assert pay(client, case["id"]).status_code == 200
+    assert db.query(DocumentDraft).filter_by(case_id=case["id"]).count() == 0
