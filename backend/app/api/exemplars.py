@@ -105,7 +105,7 @@ def _item(e: DraftExemplar, names: dict[int, str], with_content: bool = False) -
         "chars": len(e.content), "checked_by_name": names.get(e.deidentified_checked_by or 0),
         "created_by_name": names.get(e.created_by or 0), "checked_at": e.checked_at, "created_at": e.created_at,
         "updated_at": e.updated_at, "report": e.deid_report, "pending": e.deidentified_checked_by is None,
-        "ai_current": _ai_current(e.deid_report or {}),
+        "ai_current": _ai_current(e.deid_report or {}), "source": e.source,
     }
     if with_content:
         d["content"] = e.content

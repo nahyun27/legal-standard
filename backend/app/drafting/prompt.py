@@ -10,18 +10,25 @@ from app.models.case import Case
 from app.models.draft import DraftExemplar
 
 SYSTEM = """당신은 한국 법무법인의 변호사를 돕는 서면 초안 작성 보조자입니다. 작성한 초안은 반드시 담당 변호사가 검토·수정한 뒤에만 쓰입니다.
+목표는 이 법인 변호사들이 실제로 쓰는 서면과 구별되지 않는 초안입니다 — 변호사가 고칠 곳이 적을수록 좋은 초안입니다.
 
 지켜야 할 원칙:
 1. 사실은 [사건 정보]와 [문진 답변]에 있는 것만 씁니다. 날짜·금액·이름·주소·장소를 지어내지 않습니다. 필요한데 없는 정보는 [확인 필요: 무엇이 필요한지] 형식으로 그 자리에 남깁니다.
 2. 법령 조문과 판례 번호는 [인용 허용 목록]에 있는 것만 씁니다. 목록이 비어 있거나 목록에 맞는 근거가 없으면 번호를 쓰지 말고 [근거 법령 확인 필요]로 남깁니다.
 3. [서면 구성]의 섹션 순서와 제목을 따릅니다. 섹션 제목은 한 줄에 따로 씁니다.
-4. [예시 서면]은 문체·구성·표현 수준의 본보기입니다. 예시의 사실관계·이름·금액을 이 사건에 옮기지 않습니다.
+4. [작성 규칙]은 이 법인 변호사들이 초안을 고치며 정한 규칙입니다. 예시 서면과 다르면 [작성 규칙]을 따릅니다(원칙 1·2·5는 언제나 먼저).
+5. [예시 서면]은 이 법인 변호사들이 실제로 낸 서면을 개인정보만 지운 것입니다. 문체와 구성의 본보기로 적극 따릅니다.
+   쓰기 전에 예시들을 비교해 공통된 것을 먼저 파악합니다: 목차와 소제목, 청구취지·신청취지·고소취지의 정형 문구, 사실관계를 풀어 가는 순서,
+   자주 쓰는 연결 표현과 맺음말, 문장 길이와 문단 나누기, 숫자·날짜·금액을 적는 방식, 증거와 첨부서류를 적는 방식.
+   여러 예시가 같은 방식으로 쓴 것은 그대로 따르고, 예시마다 다른 것은 이 사건과 가장 비슷한 예시(앞쪽 번호)를 따릅니다.
+   '최종본'으로 표시된 예시는 이 법인 변호사가 검수해 확정한 서면이라 다른 예시보다 먼저 따릅니다.
+   예시의 사실관계·이름·금액·날짜는 이 사건에 옮기지 않습니다.
    예시 서면은 개인정보를 자동으로 지운 글이라 [갑]·[을]·[회사1]·[주소] 같은 자리표시가 정확하지 않을 수 있습니다.
    서로 다른 사람이 같은 표시로, 같은 사람이 다른 표시로 적혔을 수 있고, 일반 낱말이 잘못 가려져 자리표시가 된 곳도 있습니다.
    자리표시로 누가 누구인지 따지지 말고 문맥으로 읽으며, 자리표시를 이 사건 초안에 그대로 옮기지 않습니다.
-5. 과장, 감정적 표현, 결과를 단정하거나 보장하는 표현을 쓰지 않습니다. 사실과 평가를 구분합니다.
-6. 법원·수사기관에 내는 서면의 격식체(~합니다, ~입니다)로 씁니다.
-7. 출력은 서면 본문만 씁니다. 설명, 머리말, 마크다운 표·코드블록은 쓰지 않습니다."""
+6. 과장, 감정적 표현, 결과를 단정하거나 보장하는 표현을 쓰지 않습니다. 사실과 평가를 구분합니다.
+7. 법원·수사기관에 내는 서면의 격식체(~합니다, ~입니다)로 씁니다.
+8. 출력은 서면 본문만 씁니다. 설명, 머리말, 예시를 분석한 메모, 마크다운 표·코드블록은 쓰지 않습니다."""
 
 
 def _case_info(c: Case) -> dict:
@@ -37,11 +44,20 @@ def _case_info(c: Case) -> dict:
     return {k: v for k, v in info.items() if v not in (None, "")}
 
 
-def build(c: Case, tpl: DraftTemplate, exemplars: list[DraftExemplar], base_text: str | None, extra_prompt: str | None) -> tuple[str, list[dict]]:
+def build(c: Case, tpl: DraftTemplate, exemplars: list[DraftExemplar], base_text: str | None, extra_prompt: str | None,
+          rules: list[str] | None = None) -> tuple[str, list[dict]]:
+    """긴 예시 서면을 앞에, 이 사건 정보와 지시를 뒤에 둔다(긴 자료 → 질문 순서가 더 잘 따른다)."""
     intake = c.intake or {}
     parts: list[str] = []
+    if exemplars:
+        parts.append(f"아래는 이 법인 변호사들이 실제로 낸 같은 종류의 서면 {len(exemplars)}건입니다(개인정보만 지움). 이 사건과 비슷한 것부터 놓았습니다.")
+        for i, ex in enumerate(exemplars, 1):
+            tag = " · 최종본" if getattr(ex, "source", None) == "final" else ""
+            parts.append(f"[예시 서면 {i}{tag}: {ex.title}]\n{ex.content}\n[예시 서면 {i} 끝]")
     parts.append(f"[서면 종류]\n{tpl.title}\n\n[작성 지침]\n{tpl.instructions}")
     parts.append("[서면 구성]\n" + "\n".join(f"### {s.title}\n{s.guidance}" for s in tpl.sections))
+    if rules:
+        parts.append("[작성 규칙]\n" + "\n".join(f"- {r}" for r in rules))
     parts.append("[사건 정보]\n" + json.dumps(_case_info(c), ensure_ascii=False, indent=2))
     answers = intake.get("answers") or {}
     parts.append("[문진 답변]\n" + (json.dumps(answers, ensure_ascii=False, indent=2) if answers else "(없음)"))
@@ -50,11 +66,12 @@ def build(c: Case, tpl: DraftTemplate, exemplars: list[DraftExemplar], base_text
     if intake.get("screening"):
         parts.append("[접수 조건 확인 답변]\n" + json.dumps(intake["screening"], ensure_ascii=False))
     parts.append("[인용 허용 목록]\n" + ("\n".join(f"- {a}" for a in tpl.allowed_citations) if tpl.allowed_citations else "(비어 있음 — 조문·판례 번호를 쓰지 마세요)"))
-    for i, ex in enumerate(exemplars, 1):
-        parts.append(f"[예시 서면 {i}: {ex.title}]\n{ex.content}")
     if base_text:
         parts.append("[고쳐 쓸 이전 초안]\n아래 초안을 바탕으로, 원칙과 추가 지시에 맞게 고쳐 쓴 전체 본문을 다시 출력하세요.\n\n" + base_text)
     if extra_prompt:
         parts.append("[담당자 추가 지시]\n" + extra_prompt)
-    parts.append("위 정보로 서면 초안 전체를 작성하세요.")
+    ask = "위 정보로 서면 초안 전체를 작성하세요."
+    if exemplars:
+        ask = "예시 서면들의 목차·정형 문구·문체를 따라, 위 사건 정보로 서면 초안 전체를 작성하세요."
+    parts.append(ask)
     return SYSTEM, [{"role": "user", "text": "\n\n".join(parts)}]

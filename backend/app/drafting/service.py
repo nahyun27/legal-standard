@@ -15,14 +15,23 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.timeutil import aware, now
-from app.drafting import citations, llm, prompt
+from app.drafting import citations, llm, prompt, retrieve
 from app.drafting.templates import template_for
 from app.models.case import Case
-from app.models.draft import DocumentDraft, DraftExemplar
+from app.models.draft import DocumentDraft, DraftExemplar, DraftStyleRule
 
 log = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(minutes=10)
+FINAL_BOOST = 1.3
+MAX_RULES = 40
+
+
+def active_rules(db: Session, slug: str) -> list[str]:
+    """그 상품에 쓰는(승인된) 작성 규칙. 먼저 만든 것부터."""
+    rows = db.scalars(select(DraftStyleRule).where(DraftStyleRule.service_slug == slug, DraftStyleRule.status == "active")
+                      .order_by(DraftStyleRule.id).limit(MAX_RULES)).all()
+    return [r.text for r in rows]
 
 
 def next_version(db: Session, case_id: int) -> int:
@@ -44,17 +53,25 @@ def expire_stale(db: Session, case_id: int) -> None:
         db.commit()
 
 
-def pick_exemplars(db: Session, slug: str) -> list[DraftExemplar]:
-    """같은 상품의 활성·비식별화 확인된 예시를 최신순으로, 개수·글자 수 상한 안에서 고른다.
-    (예시가 많아지면 여기서 사실관계 유사도로 고르도록 바꾼다 — models/draft.py 의 TODO)"""
+def pick_exemplars(db: Session, slug: str, intake: dict | None = None) -> list[DraftExemplar]:
+    """같은 상품의 활성·비식별화 확인된 예시 중 이 사건과 비슷한 것부터, 개수·글자 수 상한 안에서 고른다.
+    비슷함은 문진 답변·경위와의 낱말 겹침(drafting/retrieve.py). 사건 내용이 없으면 최신순."""
     rows = db.scalars(
         select(DraftExemplar)
         .where(DraftExemplar.service_slug == slug, DraftExemplar.active.is_(True), DraftExemplar.deidentified_checked_by.is_not(None))
         .order_by(DraftExemplar.id.desc())
-        .limit(settings.DRAFT_MAX_EXEMPLARS)
     ).all()
+    query = retrieve.case_query(intake)
+    if query.strip():
+        # 변호사 최종본은 같은 점수면 앞에 오도록 조금 더 쳐 준다
+        scored = [(sc * (FINAL_BOOST if ex.source == "final" else 1), ex) for sc, ex in retrieve.rank(query, rows)]
+        ordered = [ex for _, ex in sorted(scored, key=lambda x: (-x[0], x[1].source != "final", -x[1].id))]
+    else:
+        ordered = sorted(rows, key=lambda ex: (ex.source != "final", -ex.id))
     picked, budget = [], settings.DRAFT_EXEMPLAR_CHAR_BUDGET
-    for ex in rows:
+    for ex in ordered:
+        if len(picked) >= settings.DRAFT_MAX_EXEMPLARS:
+            break
         if len(ex.content) > budget:
             continue
         picked.append(ex)
@@ -93,8 +110,8 @@ def run_ai(bind: Engine | Connection, draft_id: int) -> None:
         c = db.get(Case, d.case_id)
         tpl = template_for(c.service_slug)
         base = get_version(db, c.id, d.base_version) if d.base_version else None
-        exemplars = pick_exemplars(db, c.service_slug)
-        system, messages = prompt.build(c, tpl, exemplars, base.content if base else None, d.extra_prompt)
+        exemplars = pick_exemplars(db, c.service_slug, c.intake)
+        system, messages = prompt.build(c, tpl, exemplars, base.content if base else None, d.extra_prompt, active_rules(db, c.service_slug))
         started = time.monotonic()
         try:
             text, usage = llm.generate(system, messages)

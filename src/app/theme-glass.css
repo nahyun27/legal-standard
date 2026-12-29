@@ -706,3 +706,29 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .admin-table th.ex-pick, .admin-table td.ex-pick { width: 36px; padding-right: 0; }
 .ex-pick input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--primary-600); cursor: pointer; }
 .ex-pick input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .35; }
+
+/* 예시 서면: 변호사 최종본 표시 */
+.ex-final-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs, 12px); font-weight: 700; color: var(--primary-700); background: var(--primary-50); border: 1px solid var(--primary-100); vertical-align: 1px; }
+
+/* 작성 규칙 */
+.admin-table tr.can-jump { cursor: pointer; }
+.admin-table tr.can-jump:hover td { background: var(--primary-50); }
+.admin-table tr.is-cur td { background: rgba(58, 100, 194, .07); }
+.kept-bar { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: var(--gray-100); vertical-align: middle; overflow: hidden; margin-right: 6px; }
+.kept-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--primary-500); }
+.rule-group { margin: 22px 0 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--ink-soft); }
+.rule-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rule-row { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.rule-row.is-pending { border-color: var(--primary-200, #c7d4f0); background: var(--primary-50); }
+.rule-row.is-off { opacity: .6; }
+.rule-text { margin: 0 0 6px; line-height: 1.6; white-space: pre-wrap; }
+.rule-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rule-actions { display: inline-flex; align-items: center; gap: 8px; }
+.rule-actions .btn { padding: 5px 12px; font-size: var(--fs-sm); }
+.rule-edit textarea, .rule-add textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; resize: vertical; }
+.rule-edit .action-row { margin-top: 8px; }
+.rule-add { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; }
+.rule-add .btn { flex: none; }
+.rule-off { margin-top: 16px; }
+.rule-off summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); margin-bottom: 8px; }
+.rule-notes { margin: 0; padding-left: 18px; line-height: 1.55; font-size: var(--fs-sm); }

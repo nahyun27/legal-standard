@@ -43,9 +43,8 @@ class DocumentDraft(Base):
 class DraftExemplar(Base):
     """초안 생성 때 문체·구성의 본보기로 넣는 잘 쓴 서면. 반드시 비식별화한 본문만 넣는다.
 
-    지금은 같은 상품(service_slug)의 활성·비식별화 확인된 예시를 최신순으로 고른다.
-    TODO(예시가 많아지면): pgvector 를 설치하고 embedding 열을 추가해 사실관계가 비슷한 예시를 고른다 —
-    drafting/service.py 의 pick_exemplars 만 바꾸면 된다.
+    같은 상품(service_slug)의 활성·비식별화 확인된 예시 중 사건의 문진 답변·경위와 낱말이 많이 겹치는 것부터 고른다
+    (drafting/retrieve.py, BM25). 뜻으로 비교하는 임베딩 검색으로 바꾸려면 drafting/service.py 의 pick_exemplars 만 바꾸면 된다.
     """
 
     __tablename__ = "draft_exemplars"
@@ -64,3 +63,27 @@ class DraftExemplar(Base):
     deid_report: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # 0011: upload(관리자 화면에서 올림) | final(변호사가 검수 승인한 우리 사건 최종본을 비식별화해 자동으로 넣음)
+    source: Mapped[str] = mapped_column(String(10), nullable=False, default="upload", server_default="upload")
+    # 최종본이면 어느 사건에서 왔는지(사건당 하나). 사건을 지우면 끊긴다
+    case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id", ondelete="SET NULL"), nullable=True, unique=True, index=True)
+
+
+class DraftStyleRule(Base):
+    """상품별 '이 법인 변호사의 작성 규칙'. 초안 지시문에 들어가며 예시 서면보다 우선한다.
+
+    AI 가 AI 초안과 변호사 최종본의 차이에서 제안(pending)하고, 변호사·관리자가 승인(active)해야 쓰인다.
+    직접 적어 넣은 규칙(source=human)은 바로 쓰인다. 사건 고유 사실·이름·금액은 넣지 않는다.
+    """
+
+    __tablename__ = "draft_style_rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    service_slug: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending", server_default="pending")  # pending | active | off
+    source: Mapped[str] = mapped_column(String(10), nullable=False, default="ai", server_default="ai")  # ai | human
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

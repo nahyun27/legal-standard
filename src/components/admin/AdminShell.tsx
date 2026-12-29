@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { BarChart3, ClipboardList, ExternalLink, FileText, LayoutDashboard, LogOut, MessageSquareQuote, Receipt, ScrollText, Settings, ShieldCheck, Users } from 'lucide-react';
+import { BarChart3, ClipboardList, ExternalLink, FileText, ListChecks, LayoutDashboard, LogOut, MessageSquareQuote, Receipt, ScrollText, Settings, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import BrandMark from '@/components/BrandMark';
 import { ReasonProvider } from '@/components/admin/ReasonDialog';
@@ -30,6 +30,7 @@ const NAV = [
   { href: '/admin', label: '대시보드', icon: LayoutDashboard, exact: true },
   { href: '/admin/cases', label: '사건', icon: ClipboardList },
   { href: '/admin/exemplars', label: '예시 서면', icon: FileText },
+  { href: '/admin/style-rules', label: '작성 규칙', icon: ListChecks },
   { href: '/admin/reviews', label: '이용 후기', icon: MessageSquareQuote, adminOnly: true },
   { href: '/admin/payments', label: '주문·결제', icon: Receipt, adminOnly: true },
   { href: '/admin/stats', label: '통계', icon: BarChart3, adminOnly: true },

@@ -9,7 +9,7 @@ import io
 from datetime import datetime, time, timedelta
 from math import ceil
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -647,7 +647,8 @@ def submit_review(case_id: int, request: Request, staff: User = Depends(get_staf
 
 
 @router.post("/cases/{case_id}/approve")
-def approve(case_id: int, payload: ApproveIn, request: Request, staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+def approve(case_id: int, payload: ApproveIn, request: Request, background: BackgroundTasks,
+            staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
     """검수 완료 — 변호사만, 체크리스트 전 항목 확인 필수. 승인한 서면(최신본)을 고정한다."""
     c = staff_case(db, case_id)
     require(c, CaseStatus.LAWYER_REVIEW)
@@ -667,6 +668,10 @@ def approve(case_id: int, payload: ApproveIn, request: Request, staff: User = De
     record(db, "case.approve", actor_id=staff.id, target_type="case", target_id=c.id,
            detail={"file_id": doc.id, "sha256": doc.sha256, "review_seconds": elapsed}, request=request)
     db.commit()
+    # 최종본에서 배우기(예시 서면 검토 대기에 넣기·AI 초안과 비교) — 응답 뒤 백그라운드, 실패해도 검수에는 영향 없음
+    from app.drafting.learn import run_after_approve
+
+    background.add_task(run_after_approve, db.get_bind(), c.id)
     return case_row(c, db)
 
 

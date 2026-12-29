@@ -44,7 +44,7 @@ def _leaks(db: Session, c, rows: list[DocumentDraft]) -> dict[int, list[dict]]:
         return {}
     exemplars = [e.content for e in db.scalars(select(DraftExemplar).where(DraftExemplar.id.in_(ids))).all()]
     extras = "\n".join(d.extra_prompt for d in rows if d.extra_prompt)
-    system, msgs = prompt.build(c, template_for(c.service_slug), [], None, extras or None)
+    system, msgs = prompt.build(c, template_for(c.service_slug), [], None, extras or None, service.active_rules(db, c.service_slug))
     known = system + "\n" + msgs[0]["text"]
     return {d.id: leaks.find(d.content, exemplars, known) for d in rows if d.status == "ready"}
 

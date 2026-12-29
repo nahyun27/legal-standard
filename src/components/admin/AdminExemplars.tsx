@@ -20,7 +20,7 @@ interface AiBatch { ai_enabled: boolean; pending: number; done: number; waiting:
 interface Item {
   id: number; service_slug: string; title: string; note: string | null; active: boolean; chars: number; pending: boolean;
   checked_by_name: string | null; created_by_name: string | null; checked_at: string | null; created_at: string; report: Report | null;
-  content?: string; ai_current?: boolean;
+  content?: string; ai_current?: boolean; source?: 'upload' | 'final';
 }
 /** 한 번에 승인할 수 있는 대기 건: 지금 판 AI 확인을 마쳤고, 번호가 남지 않았고, 상품이 정해짐(서버가 다시 확인한다) */
 const canBulk = (i: Item) => i.pending && !!i.ai_current && !i.report?.ai_state && !(i.report?.blocking?.length) && i.service_slug !== 'unclassified';
@@ -169,7 +169,7 @@ export default function AdminExemplars() {
         <p className="sub">
           {tab === 'pending'
             ? '올려 둔 서면입니다. 열어서 개인정보가 남지 않았는지 확인하고 승인하면 AI 초안에 참고됩니다. 승인 전에는 쓰이지 않습니다.'
-            : `같은 상품의 사용 중인 예시 중 최신 ${st?.max_exemplars ?? 3}건을 AI 초안에 참고합니다.`}
+            : `AI 초안을 만들 때 같은 상품의 사용 중인 예시 중 그 사건의 문진 답변·경위와 가장 비슷한 ${st?.max_exemplars ?? 3}건을 골라 참고합니다.`}
         </p>
         {tab === 'pending' && canEdit && pending.length > 0 && (
           <div className="action-row" style={{ marginTop: 8 }}>
@@ -250,6 +250,7 @@ export default function AdminExemplars() {
                     </td>
                     <td>
                       <button className="link-btn" onClick={() => openItem(i.id)}>{showTitle(i.title)}</button>
+                      {i.source === 'final' && <span className="ex-final-tag" title="변호사가 검수 승인한 우리 사건 최종본에서 자동으로 넣은 서면입니다">최종본</span>}
                       {left.length > 0 && <div className="sub" style={{ color: 'var(--tag)' }}><AlertTriangle size={12} style={{ verticalAlign: -2 }} /> 남은 정보: {left.map((k) => KIND[k] ?? k).join(', ')}</div>}
                       {i.note && <div className="sub">{i.note}</div>}
                     </td>

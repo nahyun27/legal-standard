@@ -77,3 +77,14 @@ def make_user(client, db, name, *, onboard=True, admin=False, lawyer=False):
 def login_as(client, name):
     r = client.post("/api/v1/auth/dev-login", json={"name": name})
     assert r.status_code == 200, r.text
+
+
+@pytest.fixture()
+def checker(db):
+    """예시 서면 확인자로 쓸 실제 회원(Postgres 는 없는 회원 번호를 외래키로 막는다)."""
+    from app.models.user import User
+
+    u = User(social_provider="test", social_id="checker", name="확인자")
+    db.add(u)
+    db.commit()
+    return u.id

@@ -96,8 +96,9 @@ class Settings(BaseSettings):
     # 생각(thinking)을 켜면 그 토큰도 이 한도에 들어간다. 실제 쓴 만큼만 과금된다.
     LLM_MAX_TOKENS: int = 32000
     # 한 번 생성에 넣는 예시 서면 수와 글자 수 상한(입력 비용·지연 통제)
-    DRAFT_MAX_EXEMPLARS: int = 3
-    DRAFT_EXEMPLAR_CHAR_BUDGET: int = 24_000
+    # 6건·6만 자 ≈ 입력 6~9만 토큰. 사건과 비슷한 것부터 고른다(drafting/retrieve.py)
+    DRAFT_MAX_EXEMPLARS: int = 6
+    DRAFT_EXEMPLAR_CHAR_BUDGET: int = 60_000
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", case_sensitive=True, extra="ignore")
 

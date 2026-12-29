@@ -92,6 +92,9 @@ class Case(Base):
     review_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     review_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0011: 검수 승인 때 AI 초안과 변호사 최종본을 비교한 결과 — {"ai_version", "kept", "final_chars", "ai_chars", "notes": [...], "error"}
+    # kept = 최종본 중 AI 초안 그대로 남은 비율(0~1). notes = 다른 사건에도 적용할 고친 점(비식별, 작성 규칙 제안 재료)
+    draft_metrics: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False

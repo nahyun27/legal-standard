@@ -112,13 +112,13 @@ def test_citation_flagging():
     assert {f["ref"] for f in citations.flag(text, [])} == {"민법 제750조", "2010도1234", "형법 제347조"}
 
 
-def test_prompt_excludes_phone_and_uses_only_checked_exemplars(db):
+def test_prompt_excludes_phone_and_uses_only_checked_exemplars(db, checker):
     from app.drafting.service import pick_exemplars
 
     c = Case(user_id=1, service_slug="payment-order", service_name="지급명령 신청", intake=INTAKE, opponent_name="김철수")
     db.add_all([
         DraftExemplar(service_slug="payment-order", title="확인 전 예시", content="미확인"),
-        DraftExemplar(service_slug="payment-order", title="확인된 예시", content="좋은 예시 본문", deidentified_checked_by=1),
+        DraftExemplar(service_slug="payment-order", title="확인된 예시", content="좋은 예시 본문", deidentified_checked_by=checker),
     ])
     db.commit()
     picked = pick_exemplars(db, "payment-order")
@@ -167,3 +167,26 @@ def test_drafts_api_shows_leaks_and_they_clear_after_edit(client, db, fake_llm):
     items = drafts(client, c.id)["items"]
     assert items[0]["version"] == 2 and items[0]["leaks"] == []
     assert items[1]["leaks"]  # 이전 버전 경고는 그대로
+
+
+def test_pick_exemplars_prefers_similar_case(db, checker):
+    from app.drafting import retrieve
+    from app.drafting.service import pick_exemplars
+
+    loan = DraftExemplar(service_slug="payment-order", title="대여금", deidentified_checked_by=checker,
+                         content="채권자 [갑]은 채무자 [을]에게 대여금을 빌려주었으나 변제기가 지나도록 대여금을 갚지 않았습니다. " * 4)
+    goods = DraftExemplar(service_slug="payment-order", title="물품대금", deidentified_checked_by=checker,
+                          content="채권자 [갑]은 채무자 [을]에게 물품을 공급하였으나 물품대금을 지급하지 않았습니다. " * 4)
+    deposit = DraftExemplar(service_slug="payment-order", title="보증금", deidentified_checked_by=checker,
+                            content="임대차 계약이 끝났는데도 임대인 [을]은 임차보증금을 돌려주지 않았습니다. " * 4)
+    off = DraftExemplar(service_slug="payment-order", title="안 씀", deidentified_checked_by=checker, active=False,
+                        content="대여금 대여금 대여금 빌려준 돈을 갚지 않았습니다. " * 4)
+    other = DraftExemplar(service_slug="complaint", title="다른 상품", deidentified_checked_by=checker, content="대여금 빌려준 돈 " * 10)
+    db.add_all([loan, goods, deposit, off, other]); db.commit()
+    intake = {"answers": {"kind": "대여금(빌려준 돈)"}, "facts": "친구에게 돈을 빌려주었는데 약속한 날이 지나도 갚지 않습니다."}
+    assert [e.title for e in pick_exemplars(db, "payment-order", intake)][0] == "대여금"
+    assert [e.title for e in pick_exemplars(db, "payment-order", {"facts": "가게를 빼면서 임차보증금을 못 돌려받았습니다."})][0] == "보증금"
+    # 사건 내용이 없으면 최신순, 안 쓰는 예시·다른 상품은 고르지 않는다
+    assert [e.title for e in pick_exemplars(db, "payment-order")] == ["보증금", "물품대금", "대여금"]
+    # 자리표시·숫자는 비교에서 뺀다
+    assert not retrieve.terms("[갑] [주소] 2026 10000")
