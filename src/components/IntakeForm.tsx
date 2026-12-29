@@ -56,7 +56,7 @@ const SHARED_KEYS = new Set([
 ]);
 const SELF_ONLY_KEYS = new Set(['filing_method', 'send_method']);
 
-export default function IntakeForm({ service, parentId, initialTrack }: { service: Service; parentId?: number; initialTrack?: string }) {
+export default function IntakeForm({ service, parentId, initialTrack, head }: { service: Service; parentId?: number; initialTrack?: string; head?: React.ReactNode }) {
   const key = `intake:${service.slug}${parentId ? `:from${parentId}` : ''}`;
   const questions = questionsFor(service.slug);
   // 지금 답하는 질문(여기까지 진행). 뒤 질문도 흐리게 미리 보이고, 앞 질문은 펼친 채 그 자리에서 고친다
@@ -336,6 +336,8 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
 
   return (
     <div className="detail detail-page intake-layout">
+    <div className="intake-main">
+    {head}
     <div className="card intake-card">
       {/* 단계 표시 — 지나온 단계는 눌러서 돌아갈 수 있다 */}
       <div className={`intake-band${allDone ? ' is-done' : ''}`}>
@@ -593,6 +595,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
         )}
       </form>
     </div>
+    </div>
     {sheet && <div className="sheet-dim" onClick={() => setSheet(false)} />}
     <aside className={`price-panel intake-summary${sheet ? ' is-sheet' : ''}`}>
       {sheet && <button type="button" className="sheet-close" onClick={() => setSheet(false)} aria-label="요약 닫기">닫기</button>}
@@ -614,7 +617,7 @@ export default function IntakeForm({ service, parentId, initialTrack }: { servic
             );
           })}
         </ol>
-        <span className="eyebrow" style={{ marginBottom: 0 }}>실시간 요약</span><span className="sum-tip">줄을 누르면 그 질문으로 가서 고칠 수 있어요</span>
+        <div className="sum-head"><span className="eyebrow" style={{ marginBottom: 0 }}>실시간 요약</span><span className="sum-tip">줄을 누르면 그 질문으로 가서 고칠 수 있어요</span></div>
         <dl className="sum-list live-sum" ref={sumRef}>
           {options.length > 1 && <div className="can-jump" role="button" tabIndex={0} onClick={() => jumpFirst('.track-pick [aria-checked="true"]')} onKeyDown={(e) => { if (e.key === 'Enter') jumpFirst('.track-pick [aria-checked="true"]'); }}><dt>{optionTitle(service)}</dt><dd>{track?.label ?? '—'}</dd></div>}
           {service.unitCount && <div><dt>{service.unitCount.label}</dt><dd>{units}개</dd></div>}

@@ -697,7 +697,7 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .pay-methods-label { margin: 18px 0 8px; font-size: var(--fs-md); font-weight: 700; color: var(--ink); }
 /* 문진(PC): 설문을 카드 상자에 가두지 않고 왼쪽 영역 전체를 쓴다. 마지막 버튼 아래 큰 빈칸(스크롤 여유 40vh)도 줄인다 */
 @media (min-width: 961px) {
-  .intake-layout > .intake-card.card { border: 0; box-shadow: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; padding: 8px 8px 0 0; }
+  .intake-layout .intake-card.card { border: 0; box-shadow: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; padding: 8px 8px 0 0; }
   .intake-layout .q-flow { padding-bottom: 8vh; }
   .intake-layout.detail-page { padding-bottom: 40px; }
 }
@@ -732,3 +732,50 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .rule-off { margin-top: 16px; }
 .rule-off summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); margin-bottom: 8px; }
 .rule-notes { margin: 0; padding-left: 18px; line-height: 1.55; font-size: var(--fs-sm); }
+
+/* 문진: 제목(breadcrumb·제목·안내)을 설문과 같은 왼쪽 칸에 — 진행 상황 사이드바가 맨 위부터 붙는다 */
+.page-hero.is-bare { padding: 20px 0 22px; }
+.page-hero.is-bare .page-hero-grid { display: block; }
+.intake-main { min-width: 0; }
+.intake-layout.detail-page { padding-top: 0; }
+@media (min-width: 961px) {
+  .intake-layout > aside.price-panel { margin-top: 20px; }
+}
+@media (max-width: 960px) {
+  .page-hero.is-bare { padding: 22px 0 16px; }
+}
+
+/* 문진 사이드바(PC·휴대폰 요약 카드 — 아래에서 올라오는 시트는 제외): 덜 빽빽하고 한눈에 */
+@media (min-width: 961px) {
+  .detail.intake-layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; }
+}
+.intake-summary:not(.is-sheet) .detail-block { padding: 22px 22px 18px; }
+.intake-summary:not(.is-sheet) .detail-block > .eyebrow:first-child { color: var(--gray-500); font-size: var(--fs-cap); letter-spacing: .02em; }
+.intake-summary:not(.is-sheet) .detail-block > h3 { margin: 2px 0 0; font-size: var(--fs-lg); }
+/* 단계: 동그라미가 상태를 말하므로 꼬리표는 '작성 중'만 */
+.intake-summary:not(.is-sheet) .prog-steps { margin: 14px 0 0; padding-bottom: 16px; border-bottom: 1px solid var(--gray-100); gap: 2px; }
+.intake-summary:not(.is-sheet) .prog-steps button { padding: 7px 10px; }
+.intake-summary:not(.is-sheet) .prog-steps li.wait .prog-state,
+.intake-summary:not(.is-sheet) .prog-steps li.done .prog-state { display: none; }
+.intake-summary:not(.is-sheet) .prog-steps li.wait button { color: var(--gray-400); }
+.intake-summary:not(.is-sheet) .prog-steps li.wait .prog-dot { border-color: var(--gray-200); color: var(--gray-400); }
+.intake-summary:not(.is-sheet) .prog-steps li.done .prog-label { color: var(--ink-soft); }
+.intake-summary:not(.is-sheet) .prog-steps p { margin: 2px 10px 6px 42px; }
+/* 요약: 제목·안내 한 묶음, 줄은 얇은 구분선으로 촘촘하게 */
+.intake-summary:not(.is-sheet) .sum-head { margin-top: 16px; display: flex; flex-direction: column; gap: 2px; }
+.intake-summary:not(.is-sheet) .sum-head .eyebrow { color: var(--gray-500); font-size: var(--fs-cap); letter-spacing: .02em; }
+.intake-summary:not(.is-sheet) .sum-tip { color: var(--gray-500); margin: 0; }
+.intake-summary:not(.is-sheet) .live-sum { gap: 0; margin: 8px 0 14px; max-height: none; overflow: visible; padding-right: 0; }
+.intake-summary:not(.is-sheet) .live-sum > div { padding: 9px 8px; margin: 0 -8px; border-radius: 8px; border-bottom: 1px solid var(--gray-100); align-items: baseline; }
+.intake-summary:not(.is-sheet) .live-sum > div:last-child { border-bottom: 0; }
+.intake-summary:not(.is-sheet) .live-sum dt { flex: none; max-width: 42%; color: var(--gray-500); font-size: var(--fs-sm); line-height: 1.5; }
+.intake-summary:not(.is-sheet) .live-sum dd { max-width: 58%; font-weight: 600; color: var(--ink); font-size: var(--fs-sm); line-height: 1.5; }
+.intake-summary:not(.is-sheet) .live-sum > div.can-jump:hover dt::after { content: ''; }
+.intake-summary:not(.is-sheet) .live-sum > div.can-jump:hover dd { color: var(--primary-700); text-decoration: underline; text-underline-offset: 3px; }
+/* 가격: 옅은 남색 상자로 따로 */
+.intake-summary:not(.is-sheet) .sum-total { margin-top: 4px; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--primary-50); align-items: center; }
+.intake-summary:not(.is-sheet) .sum-total > span { font-weight: 700; color: var(--ink-soft); font-size: var(--fs-sm); }
+.intake-summary:not(.is-sheet) .sum-total b { font-size: var(--fs-xl); }
+.intake-summary:not(.is-sheet) .sum-total + .sub { margin: 8px 2px 0 !important; font-size: var(--fs-cap); color: var(--gray-500); line-height: 1.55; }
+.intake-summary:not(.is-sheet) .autosave { margin-top: 10px; color: var(--gray-500); }
+.intake-summary:not(.is-sheet) .autosave svg { color: var(--good); }

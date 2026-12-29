@@ -10,12 +10,14 @@ export interface Crumb { label: string; href?: string }
  * 서브페이지 상단 영역 — 위치 표시(브레드크럼)·제목·설명 + 오른쪽 요약(aside).
  * 연한 종이 질감 배경에 진입 애니메이션. 모든 공개 서브페이지가 이 틀을 쓴다.
  */
-export function PageHero({ eyebrow, title, lead, crumbs, aside, children }: {
+export function PageHero({ eyebrow, title, lead, crumbs, aside, children, bare }: {
   eyebrow?: string; title: string; lead?: React.ReactNode; crumbs?: Crumb[]; aside?: React.ReactNode; children?: React.ReactNode;
+  /** 바깥 container 없이 — 다른 칸(예: 문진 왼쪽 칸) 안에 넣을 때 */
+  bare?: boolean;
 }) {
   return (
-    <section className="page-hero">
-      <div className={`container page-hero-grid${aside ? ' has-aside' : ''}`}>
+    <section className={`page-hero${bare ? ' is-bare' : ''}`}>
+      <div className={`${bare ? '' : 'container '}page-hero-grid${aside ? ' has-aside' : ''}`}>
         <div className="page-hero-copy">
           {crumbs && (
             <nav className="crumbs" aria-label="현재 위치">
