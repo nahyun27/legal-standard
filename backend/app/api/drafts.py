@@ -99,6 +99,7 @@ def list_drafts(case_id: int, staff: User = Depends(get_staff_user), db: Session
         "can_adopt": c.status == CaseStatus.IN_PROGRESS,
         # 변호사는 확정하면서 검수까지 끝낸다 — 체크리스트와 수임약정 서명 여부(서명 전이면 검수 완료 불가)
         "is_lawyer": staff.is_lawyer,
+        "case_status": c.status,
         "checklist": list(product.checklist_for(c.track)) if product else [],
         "retainer_ok": not (product and product.needs_retainer(c.track)) or bool(c.retainer),
         "adopted": _adopted(db, c.id),
@@ -110,7 +111,7 @@ def list_drafts(case_id: int, staff: User = Depends(get_staff_user), db: Session
 
 def _adopted(db: Session, case_id: int) -> dict[int, int]:
     """서면으로 확정한 초안 버전 → 만든 서면 파일 id (지워진 파일은 뺀다)."""
-    rows = db.scalars(select(AuditLog).where(AuditLog.action == "draft.adopt", AuditLog.target_type == "case", AuditLog.target_id == case_id)).all()
+    rows = db.scalars(select(AuditLog).where(AuditLog.action == "draft.adopt", AuditLog.target_type == "case", AuditLog.target_id == case_id).order_by(AuditLog.id)).all()
     alive = {i for (i,) in db.execute(select(CaseFile.id).where(CaseFile.case_id == case_id, CaseFile.kind == "document")).all()}
     return {int(a.detail["version"]): int(a.detail["file_id"]) for a in rows if a.detail and a.detail.get("file_id") in alive}
 
@@ -135,8 +136,52 @@ def _docx(db: Session, c, d: DocumentDraft, tpl) -> bytes:
             sign = storage.open_path(lawyer.signature_file).read_bytes()
         except HTTPException:
             sign = None  # 파일이 사라졌으면 '(인)'으로
-    # 아직 비어 있는 곳은 표시 글자 대신 빈칸으로 — 서면에 '[확인 필요 …]'가 찍혀 나가지 않게
-    return docx.build(fill.blank_out(fill.fill(d.content, c, lawyer)), [s.title for s in tpl.sections], sign)
+    return docx.build(_final_text(c, d, lawyer), [s.title for s in tpl.sections], sign)
+
+
+def _final_text(c, d: DocumentDraft, lawyer) -> str:
+    """서면에 나가는 글 — 표시를 지금 값으로 채우고, 아직 비어 있는 곳은 표시 글자 대신 빈칸으로('[확인 필요 …]'가 찍혀 나가지 않게)."""
+    return fill.blank_out(fill.fill(d.content, c, lawyer))
+
+
+def make_document(db: Session, c, d: DocumentDraft, staff: User, request: Request, detail: dict) -> CaseFile:
+    """초안 버전 → 서면 파일(.docx) 저장 + 기록. text_sha 는 그때 채운 글의 해시 — 검수 완료 때 값이 바뀌었는지 비교한다."""
+    tpl = template_for(c.service_slug)
+    data = _docx(db, c, d, tpl)
+    text_sha = hashlib.sha256(_final_text(c, d, fill.lawyer_of(db, c)).encode()).hexdigest()
+    stored = storage.save_bytes(data, ".docx")
+    f = CaseFile(case_id=c.id, kind="document", filename=_docx_name(c, tpl, d.version), stored_name=stored,
+                 content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                 size=len(data), sha256=hashlib.sha256(data).hexdigest(), uploaded_by=staff.id)
+    db.add(f)
+    db.flush()
+    record(db, "file.upload", actor_id=staff.id, target_type="case", target_id=c.id,
+           detail={"file_id": f.id, "kind": "document", "filename": f.filename, "sha256": f.sha256, "from_draft": d.version}, request=request)
+    record(db, "draft.adopt", actor_id=staff.id, target_type="case", target_id=c.id,
+           detail={"version": d.version, "file_id": f.id, "text_sha": text_sha, **detail}, request=request)
+    return f
+
+
+def refresh_adopted(db: Session, c, staff: User, request: Request) -> CaseFile | None:
+    """검수 완료 직전 — 검수 대상(최신 서면 파일)이 초안에서 확정한 파일이고, 그 뒤 값(의뢰인 서명 정보·담당 변호사 등)이
+    바뀌었으면 같은 초안 버전으로 다시 만든다(AI 없이 빈칸만 다시 채움). 직접 올린 파일은 건드리지 않는다."""
+    docs = [f for f in c.files if f.kind == "document"]
+    if not docs:
+        return None
+    latest = max(docs, key=lambda f: f.id)
+    log = next((a for a in db.scalars(select(AuditLog).where(AuditLog.action == "draft.adopt", AuditLog.target_type == "case",
+                                                              AuditLog.target_id == c.id)).all()
+                if a.detail and a.detail.get("file_id") == latest.id), None)
+    if log is None:
+        return None
+    d = service.get_version(db, c.id, int(log.detail["version"]))
+    if d is None or d.status != "ready":
+        return None
+    if log.detail.get("text_sha") == hashlib.sha256(_final_text(c, d, fill.lawyer_of(db, c)).encode()).hexdigest():
+        return None
+    f = make_document(db, c, d, staff, request, {"refreshed_from": latest.id})
+    db.refresh(c)
+    return f
 
 
 @router.get("/cases/{case_id}/drafts/{version}/docx")
@@ -180,18 +225,7 @@ def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, 
     empty = fill.blanks(fill.fill(d.content, c, lawyer), c, lawyer)
     if empty and not payload.ack_blanks:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=f"비어 있는 곳 {len(empty)}개가 남아 있습니다({', '.join(b['label'] for b in empty[:3])}{' 등' if len(empty) > 3 else ''}). 확인한 뒤 다시 눌러 주세요.")
-    tpl = template_for(c.service_slug)
-    data = _docx(db, c, d, tpl)
-    stored = storage.save_bytes(data, ".docx")
-    f = CaseFile(case_id=c.id, kind="document", filename=_docx_name(c, tpl, version), stored_name=stored,
-                 content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                 size=len(data), sha256=hashlib.sha256(data).hexdigest(), uploaded_by=staff.id)
-    db.add(f)
-    db.flush()
-    record(db, "file.upload", actor_id=staff.id, target_type="case", target_id=c.id,
-           detail={"file_id": f.id, "kind": "document", "filename": f.filename, "sha256": f.sha256, "from_draft": version}, request=request)
-    record(db, "draft.adopt", actor_id=staff.id, target_type="case", target_id=c.id,
-           detail={"version": version, "file_id": f.id, "leaks_acknowledged": len(found), "blanks_acknowledged": len(empty)}, request=request)
+    f = make_document(db, c, d, staff, request, {"leaks_acknowledged": len(found), "blanks_acknowledged": len(empty)})
     if required is not None:
         db.refresh(c)  # 방금 넣은 서면 파일을 c.files 에 반영
         do_approve(db, c, staff, required, request, background)

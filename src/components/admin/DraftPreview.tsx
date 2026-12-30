@@ -37,6 +37,9 @@ export function layout(text: string, sections: string[]): { kind: Kind; text: st
 
 export const SIGN = '[담당변호사 서명]';
 
+/** 사건 화면 「검수 대상」에서 초안 미리보기를 여는 이벤트(detail = 초안 버전) */
+export const DRAFT_PREVIEW_EVENT = 'open-draft-preview';
+
 /** 아직 채워지지 않은 자리 — mark 는 본문에 있는 표시 글자 그대로 */
 export interface Blank { mark: string; label: string; why: string; auto: boolean }
 
@@ -90,11 +93,13 @@ function paperHtml(rows: { kind: Kind; text: string }[], signSrc: string | null,
   return rows.map((r) => (r.kind === 'blank' ? '<p>&nbsp;</p>' : `<p class="${r.kind}">${line(r.text)}</p>`)).join('');
 }
 
-export default function DraftPreview({ caseId, version, title, content, sections, leaks, blanks, canAdopt, adoptedFileId, signatureUrl, isLawyer, checklist, retainerOk, onAdopt, onApprove, onUploadEdited, onSubmitReview, onClose }: {
+export default function DraftPreview({ caseId, version, title, content, sections, leaks, blanks, canAdopt, adoptedFileId, signatureUrl, isLawyer, checklist, retainerOk, inReview, onAdopt, onApprove, onUploadEdited, onSubmitReview, onClose }: {
   caseId: number; version: number; title: string; content: string; sections: string[]; leaks: number; blanks: Blank[];
   canAdopt: boolean; adoptedFileId: number | null; signatureUrl: string | null;
   /** 변호사면 확정하면서 검수까지(수임약정 서명 전이면 확정만) */
   isLawyer: boolean; checklist: string[]; retainerOk: boolean;
+  /** 사건이 변호사 검수 중 — 확정한 버전이면 미리보기에서 바로 검수 완료 */
+  inReview: boolean;
   onAdopt: (ack: { ack_leaks: boolean; ack_blanks: boolean; checklist?: string[] }) => Promise<boolean>;
   onApprove: (checklist: string[]) => Promise<void>; onUploadEdited: (f: File) => Promise<void>; onSubmitReview: () => Promise<void>; onClose: () => void;
 }) {
@@ -163,10 +168,10 @@ export default function DraftPreview({ caseId, version, title, content, sections
             </div>
           ) : uploaded || adoptedFileId ? (
             <>
-              {canAdopt && review && <ReviewChecklist items={checklist} checked={checked} onChange={setChecked} />}
+              {(canAdopt || (inReview && !!adoptedFileId)) && review && <ReviewChecklist items={checklist} checked={checked} onChange={setChecked} />}
               <div className="dp-done">
-                <CheckCircle2 size={18} /> <span>{uploaded ? <>직접 고친 「{uploaded}」을 서면 파일로 올렸습니다.</> : '이 버전을 서면 파일로 확정했습니다.'} 아래 「파일」에서 받을 수 있습니다.</span>
-                {canAdopt && (review
+                <CheckCircle2 size={18} /> <span>{uploaded ? <>직접 고친 「{uploaded}」을 서면 파일로 올렸습니다. 아래 「파일」에서 받을 수 있습니다.</> : inReview ? '이 버전으로 검수 중입니다. 검수 완료를 누르면 지금 정보로 서면 파일을 다시 만들어 최종본으로 고정합니다.' : '이 버전을 서면 파일로 확정했습니다. 아래 「파일」에서 받을 수 있습니다.'}</span>
+                {(canAdopt || (inReview && !!adoptedFileId)) && (review
                   ? <button type="button" className="btn btn-primary btn-sm" disabled={busy || !allChecked} onClick={() => wrap(async () => { await onApprove(checked); setApproved(true); })}>검수 완료 ({checked.length}/{checklist.length})</button>
                   : !isLawyer && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => wrap(onSubmitReview)}>바로 검수 요청</button>)}
               </div>

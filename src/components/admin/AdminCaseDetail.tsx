@@ -9,6 +9,7 @@ import IntakeAnswers from '@/components/admin/IntakeAnswers';
 import { useReason } from '@/components/admin/ReasonDialog';
 import { ACTION_LABEL, StatusPill } from '@/components/admin/ui';
 import ReviewChecklist from '@/components/admin/ReviewChecklist';
+import { DRAFT_PREVIEW_EVENT } from '@/components/admin/DraftPreview';
 import { api, fileUrl, fmtDate, fmtSize, upload, type Charge, type CostLine } from '@/lib/api';
 import { won } from '@/lib/format';
 
@@ -23,7 +24,9 @@ interface Detail {
   addons: { key: string; label: string; per: string; options: Record<string, number> }[];
   client: { id: number; name: string; phone: string; email: string | null } | null; source: string | null;
   lawyer_id: number | null; lawyer_name: string | null; reviewer_name: string | null; approved_file_id: number | null;
-  checklist: string[]; review_checklist: string[] | null; reject_reason: string | null; delivery_note: string | null;
+  checklist: string[]; review_checklist: string[] | null;
+  /** 서면 파일 id → 그 파일을 만든 초안 버전 */
+  doc_drafts: Record<string, number>; reject_reason: string | null; delivery_note: string | null;
   created_at: string; paid_at: string | null; accepted_at: string | null; submitted_at: string | null; approved_at: string | null;
   delivered_at: string | null; due_at: string | null; overdue: boolean;
   files: { id: number; kind: string; filename: string; size: number; created_at: string; sha256: string }[];
@@ -234,9 +237,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
                 </p>
                 {staff.is_lawyer && latestDoc && (
                   <>
-                    <a href={fileUrl(latestDoc.id)} className="file-row" style={{ marginBottom: 12 }}>
-                      <FileText size={17} /><span>검수 대상: {latestDoc.filename}</span><small>{fmtDate(latestDoc.created_at, true)}</small><Download size={15} />
-                    </a>
+                    <ReviewTarget doc={latestDoc} version={c.doc_drafts?.[String(latestDoc.id)]} />
                     {retainerMissing && (
                       <p className="banner banner-warn" style={{ marginBottom: 12 }}>
                         <AlertTriangle size={16} /> 의뢰인이 전자 수임약정에 아직 서명하지 않았습니다. 서명 전에는 검수를 마칠 수 없습니다(고객에게 서명 요청 알림을 보냈습니다).
@@ -259,11 +260,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
 
             {c.status === 'lawyer_review' && (
               <>
-                {latestDoc && (
-                  <a href={fileUrl(latestDoc.id)} className="file-row" style={{ marginBottom: 12 }}>
-                    <FileText size={17} /><span>검수 대상: {latestDoc.filename}</span><small>{fmtDate(latestDoc.created_at, true)}</small><Download size={15} />
-                  </a>
-                )}
+                {latestDoc && <ReviewTarget doc={latestDoc} version={c.doc_drafts?.[String(latestDoc.id)]} />}
                 {retainerMissing && (
                   <p className="banner banner-warn" style={{ marginBottom: 12 }}>
                     <AlertTriangle size={16} /> 의뢰인이 전자 수임약정에 아직 서명하지 않았습니다. 서명 전에는 검수를 마칠 수 없습니다(고객에게 서명 요청 알림을 보냈습니다).
@@ -464,3 +461,23 @@ export default function AdminCaseDetail({ id }: { id: number }) {
     </>
   );
 }
+
+/** 검수 대상 — 초안에서 확정한 파일이면 '초안 vN 미리보기'로 검수한다(파일은 확정 당시 값이라 그 뒤 의뢰인 서명 정보 등이 빠져 있을 수 있음).
+ * 검수 완료 때 서버가 그 초안 버전을 지금 값으로 다시 만들어 최종본으로 고정한다. 직접 올린 파일은 그 파일 그대로. */
+function ReviewTarget({ doc, version }: { doc: { id: number; filename: string; created_at: string }; version: number | undefined }) {
+  if (version === undefined) {
+    return (
+      <a href={fileUrl(doc.id)} className="file-row" style={{ marginBottom: 12 }}>
+        <FileText size={17} /><span>검수 대상: {doc.filename}</span><small>{fmtDate(doc.created_at, true)}</small><Download size={15} />
+      </a>
+    );
+  }
+  return (
+    <div className="file-row review-target" style={{ marginBottom: 12 }}>
+      <FileText size={17} />
+      <span>검수 대상: 서면 초안 v{version}<small className="sub"> · 검수 완료 때 지금 정보(의뢰인 서명 정보 등)로 서면 파일을 다시 만들어 최종본으로 고정합니다</small></span>
+      <button type="button" className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent(DRAFT_PREVIEW_EVENT, { detail: version }))}>미리보기</button>
+    </div>
+  );
+}
+

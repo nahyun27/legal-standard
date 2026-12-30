@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, Download, Eye, GitCompare, Pencil, Sparkles, Upload } from 'lucide-react';
-import DraftPreview, { BlankList, docxUrl, Rich, type Blank } from '@/components/admin/DraftPreview';
+import DraftPreview, { BlankList, DRAFT_PREVIEW_EVENT, docxUrl, Rich, type Blank } from '@/components/admin/DraftPreview';
 import { lineDiff } from '@/components/admin/diff';
 import { api, fmtDate, upload } from '@/lib/api';
 
@@ -31,6 +31,7 @@ interface DraftList {
   lawyer_name: string | null;
   /** 변호사는 확정하면서 검수까지 끝낸다(검수 요청 없이) — 체크리스트·수임약정 서명 여부 */
   is_lawyer: boolean;
+  case_status: string;
   checklist: string[];
   retainer_ok: boolean;
 }
@@ -52,6 +53,12 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [preview, setPreview] = useState(false);
+  // 사건 화면 「검수 대상」의 미리보기 버튼 — 그 버전을 골라 미리보기를 연다
+  useEffect(() => {
+    const open = (e: Event) => { setSel((e as CustomEvent<number>).detail); setShowDiff(false); setPreview(true); };
+    window.addEventListener(DRAFT_PREVIEW_EVENT, open);
+    return () => window.removeEventListener(DRAFT_PREVIEW_EVENT, open);
+  }, []);
   const [uploaded, setUploaded] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -281,7 +288,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
       {preview && current?.status === 'ready' && (
         <DraftPreview caseId={caseId} version={current.version} title={data.template.title} content={current.content} sections={data.template.sections}
           leaks={current.leaks?.length ?? 0} blanks={current.blanks ?? []} canAdopt={data.can_adopt} adoptedFileId={data.adopted[String(current.version)] ?? null}
-          signatureUrl={data.signature_url} isLawyer={data.is_lawyer} checklist={data.checklist} retainerOk={data.retainer_ok}
+          signatureUrl={data.signature_url} isLawyer={data.is_lawyer} checklist={data.checklist} retainerOk={data.retainer_ok} inReview={data.case_status === 'lawyer_review'}
           onAdopt={adopt} onApprove={approve} onUploadEdited={uploadEdited} onSubmitReview={submitReview} onClose={() => setPreview(false)} />
       )}
       {data.items.length === 0 && editing && (

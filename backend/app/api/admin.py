@@ -591,6 +591,8 @@ def case_detail(case_id: int, request: Request, staff: User = Depends(get_staff_
         "lawyer_id": c.lawyer_id, "reviewer_name": reviewer.name if reviewer else None,
         "approved_file_id": c.approved_file_id, "review_checklist": c.review_checklist,
         "checklist": list(product.checklist_for(c.track)) if product else [],
+        # 서면 파일 id → 그 파일을 만든 초안 버전(초안에서 확정한 파일은 '초안 vN 미리보기'로 검수한다)
+        "doc_drafts": _doc_drafts(db, c.id),
         "reject_reason": c.reject_reason, "delivery_note": c.delivery_note,
         "accepted_at": c.accepted_at, "submitted_at": c.submitted_at, "approved_at": c.approved_at,
         "delivered_at": c.delivered_at, "rejected_at": c.rejected_at,
@@ -695,6 +697,12 @@ def submit_review(case_id: int, request: Request, staff: User = Depends(get_staf
     return case_row(c, db)
 
 
+def _doc_drafts(db: Session, case_id: int) -> dict[str, int]:
+    """서면 파일 id → 그 파일을 만든 초안 버전(초안에서 확정한 파일만)."""
+    rows = db.scalars(select(AuditLog).where(AuditLog.action == "draft.adopt", AuditLog.target_type == "case", AuditLog.target_id == case_id)).all()
+    return {str(a.detail["file_id"]): int(a.detail["version"]) for a in rows if a.detail and a.detail.get("file_id")}
+
+
 def check_approve(c, staff: User, checklist: list[str]) -> set[str]:
     """검수 완료 전제 — 변호사만, (필요한 상품이면) 의뢰인 수임약정 서명, 체크리스트 전 항목. 확인한 항목 집합을 돌려준다."""
     if not staff.is_lawyer:
@@ -710,6 +718,10 @@ def check_approve(c, staff: User, checklist: list[str]) -> set[str]:
 
 def do_approve(db: Session, c, staff: User, required: set[str], request: Request, background: BackgroundTasks) -> None:
     """검수 완료 처리 — 승인한 서면(최신본)을 고정한다. 서면 준비 단계에서 변호사가 바로 마치면 검수 요청을 겸한다."""
+    # 검수 대상이 초안에서 확정한 파일이면, 그 뒤 바뀐 값(의뢰인 서명 정보 등)으로 다시 만들어 그것을 최종본으로
+    from app.api.drafts import refresh_adopted
+
+    refresh_adopted(db, c, staff, request)
     direct = c.status == CaseStatus.IN_PROGRESS
     if direct:
         c.submitted_at = now()

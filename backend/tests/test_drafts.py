@@ -451,3 +451,51 @@ def test_lawyer_can_finish_review_from_in_progress_with_uploaded_file(client, db
     r = client.post(f"/api/v1/admin/cases/{c.id}/approve", json={"checklist": items})
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "approved"
+
+
+def test_approve_rebuilds_adopted_file_with_values_signed_later(client, db, fake_llm, monkeypatch):
+    """서명 전에 초안에서 확정한 서면 파일은, 검수 완료 때 그 뒤 들어온 값(의뢰인 생년월일)으로 다시 만들어 최종본이 된다."""
+    import io
+    import zipfile
+
+    from app.models.case import CaseFile
+
+    monkeypatch.setattr("app.drafting.learn.run_after_approve", lambda *a, **k: None)
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    c.track = "atty"
+    db.commit()
+    make_user(client, db, "가상변호", lawyer=True)
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": TOKEN_DRAFT}).status_code == 200
+    first = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={"ack_blanks": True}).json()["file_id"]
+    assert client.post(f"/api/v1/admin/cases/{c.id}/submit-review").status_code == 200
+    detail = client.get(f"/api/v1/admin/cases/{c.id}").json()
+    assert detail["doc_drafts"] == {str(first): 1}
+
+    c.retainer = {"signed_at": "2026-12-30T10:00:00+09:00", "birth": "1990-01-01", "address": "서울특별시 가상구 가상로 1", "name": "홍길동", "sha256": "x"}
+    db.commit()
+    items = drafts(client, c.id)["checklist"]
+    r = client.post(f"/api/v1/admin/cases/{c.id}/approve", json={"checklist": items})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    c = db.get(Case, c.id)
+    assert c.approved_file_id != first
+    f = db.get(CaseFile, c.approved_file_id)
+    from app.core import storage
+    xml = zipfile.ZipFile(io.BytesIO(storage.open_path(f.stored_name).read_bytes())).read("word/document.xml").decode()
+    assert "1990. 1. 1.생" in xml
+    assert db.get(CaseFile, first) is not None  # 확정 당시 파일도 남겨 둔다
+
+
+def test_approve_keeps_file_when_nothing_changed(client, db, fake_llm, monkeypatch):
+    monkeypatch.setattr("app.drafting.learn.run_after_approve", lambda *a, **k: None)
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    make_user(client, db, "변호사", lawyer=True)
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": "지급명령신청서\n\n채무자는 채권자에게 5,000,000원을 지급하라.\n\n서울가상지방법원 귀중"}).status_code == 200
+    first = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={}).json()["file_id"]
+    assert client.post(f"/api/v1/admin/cases/{c.id}/submit-review").status_code == 200
+    items = drafts(client, c.id)["checklist"]
+    assert client.post(f"/api/v1/admin/cases/{c.id}/approve", json={"checklist": items}).status_code == 200
+    db.expire_all()
+    assert db.get(Case, c.id).approved_file_id == first
