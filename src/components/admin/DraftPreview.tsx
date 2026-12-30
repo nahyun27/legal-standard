@@ -66,17 +66,42 @@ export function Rich({ text, blanks, sign }: { text: string; blanks: Blank[]; si
     : <span key={i} className={`blank-slot${blanks[p.blank].auto ? ' is-auto' : ''}`} title={`${blanks[p.blank].label} — ${blanks[p.blank].why}`}><sup>{p.blank + 1}</sup></span>))}</>;
 }
 
-/** 비어 있는 곳 목록 — 번호는 본문의 빈칸 번호와 같다 */
-export function BlankList({ blanks }: { blanks: Blank[] }) {
+/** 비어 있는 곳 목록 — 번호는 본문의 빈칸 번호와 같다.
+ * onFill 이 있으면(서면 준비 단계까지) '직접' 빈칸마다 입력칸 → 그 자리만 바꾼 새 버전으로 저장. locked 면 왜 못 고치는지 안내. */
+export function BlankList({ blanks, onFill, locked }: { blanks: Blank[]; onFill?: (mark: string, value: string) => Promise<void>; locked?: string }) {
   if (blanks.length === 0) return null;
   return (
     <div className="blank-list">
       <b><CircleDashed size={15} style={{ verticalAlign: -3 }} /> 비어 있는 곳 {blanks.length}개</b>
       <span className="sub"> — 서면(Word·인쇄·서면 확정)에는 빈칸으로 나갑니다.</span>
+      {locked && <p className="blank-locked">{locked}</p>}
       <ol>{blanks.map((b, i) => (
-        <li key={b.mark} value={i + 1}><span className={`blank-tag${b.auto ? ' is-auto' : ''}`}>{b.auto ? '자동' : '직접'}</span> <b>{b.label}</b> <span className="sub">{b.why}</span></li>
+        <li key={b.mark} value={i + 1}>
+          <span className={`blank-tag${b.auto ? ' is-auto' : ''}`}>{b.auto ? '자동' : '직접'}</span> <b>{b.label}</b>{' '}
+          {b.auto || !locked ? <span className="sub">{b.auto ? b.why : onFill ? '아래 칸에 적으면 그 자리만 바뀐 새 버전으로 저장됩니다.' : b.why}</span> : null}
+          {!b.auto && onFill && <BlankFill onSave={(v) => onFill(b.mark, v)} />}
+        </li>
       ))}</ol>
     </div>
+  );
+}
+
+function BlankFill({ onSave }: { onSave: (value: string) => Promise<void> }) {
+  const [v, setV] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    if (!v.trim()) return;
+    setBusy(true); setErr(null);
+    try { await onSave(v.trim()); setV(''); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <span className="blank-fill">
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="채울 내용" maxLength={500}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(); } }} />
+      <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !v.trim()} onClick={save}>채우기</button>
+      {err && <span className="form-error">{err}</span>}
+    </span>
   );
 }
 

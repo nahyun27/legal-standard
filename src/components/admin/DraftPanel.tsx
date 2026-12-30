@@ -139,6 +139,14 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
     return r.approved;
   }
 
+  /** 빈칸 하나 채우기 — 그 자리만 바꾼 새 버전으로 저장되고 그 버전을 연다 */
+  async function fillBlank(mark: string, value: string) {
+    if (!current) return;
+    const d = await api<Draft>(`/admin/cases/${caseId}/drafts/${current.version}/fill`, { method: 'POST', body: JSON.stringify({ mark, value }) });
+    await load();
+    setSel(d.version);
+  }
+
   /** 직접 고친 파일을 올린 뒤 변호사가 바로 검수 완료 */
   async function approve(checklist: string[]) {
     await api(`/admin/cases/${caseId}/approve`, { method: 'POST', body: JSON.stringify({ checklist }) });
@@ -269,7 +277,12 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                     <ul style={{ margin: '6px 0 0 18px' }}>{current.leaks!.map((l) => <li key={l.text}>{l.text} <small className="sub">({l.kind})</small></li>)}</ul>
                   </div>
                 )}
-                {current.status === 'ready' && !showDiff && <BlankList blanks={current.blanks ?? []} />}
+                {current.status === 'ready' && !showDiff && (
+                  <BlankList blanks={current.blanks ?? []}
+                    onFill={['reviewing', 'in_progress'].includes(data.case_status) ? fillBlank : undefined}
+                    locked={data.case_status === 'lawyer_review' ? '검수 중이라 서면을 고칠 수 없습니다. 채우려면 「지금 할 일」에서 반려해 서면 준비 단계로 되돌리세요.'
+                      : ['approved', 'delivered'].includes(data.case_status) ? '검수가 끝나 서면을 고칠 수 없습니다. 최종본에는 이 자리가 빈칸으로 들어가 있으니, 「파일」에서 최종본을 받아 채운 뒤 제출하세요.' : undefined} />
+                )}
                 {current.status === 'generating' && <p className="sub"><span className="spinner inline" /> 초안을 만드는 중입니다. 1~2분 걸릴 수 있습니다.</p>}
                 {current.status === 'failed' && <p className="form-error">{current.error ?? '생성에 실패했습니다.'}</p>}
                 {current.status === 'ready' && (showDiff ? (

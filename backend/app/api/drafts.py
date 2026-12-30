@@ -9,7 +9,7 @@ import hashlib
 from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -232,6 +232,29 @@ def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, 
         return {"file_id": f.id, "filename": f.filename, "approved": True}
     db.commit()
     return {"file_id": f.id, "filename": f.filename, "approved": False}
+
+
+class FillBlankIn(BaseModel):
+    mark: str = Field(min_length=3, max_length=500)    # 본문에 있는 '[확인 필요: …]' 표시 그대로
+    value: str = Field(min_length=1, max_length=500)   # 그 자리에 넣을 글
+
+
+@router.post("/cases/{case_id}/drafts/{version}/fill")
+def fill_blank(case_id: int, version: int, payload: FillBlankIn, request: Request,
+               staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+    """빈칸 채우기 — '[확인 필요: …]' 한 곳(같은 표시는 모두)을 적은 글로 바꿔 새 버전(직접 수정)으로 저장한다. AI 호출 없음.
+    서면 준비 단계까지만(검수가 시작되면 서면을 바꿀 수 없다)."""
+    c = staff_case(db, case_id)
+    require(c, CaseStatus.REVIEWING, CaseStatus.IN_PROGRESS)
+    d = _ready(db, c.id, version)
+    value = " ".join(payload.value.split())
+    if not fill.CHECK_RE.fullmatch(payload.mark) or payload.mark not in d.content or not value:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="채울 빈칸을 찾지 못했습니다. 화면을 새로고침한 뒤 다시 시도해 주세요.")
+    new = service.save_human(db, c, d.content.replace(payload.mark, value), d.version, staff.id)
+    record(db, "draft.save", actor_id=staff.id, target_type="case", target_id=c.id,
+           detail={"version": new.version, "base_version": d.version, "filled_blank": True, "flagged": len(new.flagged_citations)}, request=request)
+    db.commit()
+    return draft_dict(new, {staff.id: staff.name}, None, c, fill.lawyer_of(db, c))
 
 
 @router.post("/cases/{case_id}/drafts/generate")

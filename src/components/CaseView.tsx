@@ -16,7 +16,7 @@ import { NO_CONSENTS, consentsOk, startPayment, type Consents, type PayMethod } 
 // 고객에게 보여주는 진행 단계. 내부 상태(검수 대기·발송 준비 등)는 고객 눈높이의 5단계로 묶는다.
 const STAGES = ['접수·결제', '수임 검토', '서면 준비', '변호사 검토·서명', '발송·제출'];
 const STAGE_OF: Record<CaseStatus, number> = {
-  pending_payment: 0, reviewing: 1, in_progress: 2, lawyer_review: 3, approved: 3, delivered: 5, rejected: -1, canceled: -1,
+  pending_payment: 0, reviewing: 1, in_progress: 2, lawyer_review: 3, approved: 4, delivered: 5, rejected: -1, canceled: -1,
 };
 
 export default function CaseView({ id, justPaid }: { id: number; justPaid: boolean }) {

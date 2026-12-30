@@ -515,3 +515,22 @@ def test_lawyers_list_shows_signature_and_users_filter_by_role(client, db):
     assert names("staff") == {"가상변호", "관리자"}
     assert "고객" in names("customer") and not names("customer") & {"가상변호", "관리자"}
     assert admin.is_admin
+
+
+def test_fill_blank_saves_new_version_without_ai(client, db, fake_llm):
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    make_user(client, db, "변호사", lawyer=True)
+    body = "지급명령신청서\n\n[확인 필요: 관할법원 — 채무자 주소지 기준] 귀중"
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": body}).status_code == 200
+    mark = drafts(client, c.id)["items"][0]["blanks"][0]["mark"]
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/fill", json={"mark": "[담당변호사]", "value": "x"}).status_code == 400  # 자동 표시는 직접 못 채움
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/fill", json={"mark": mark, "value": " 수원지방법원 "})
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["version"] == 2 and v["base_version"] == 1 and v["blanks"] == []
+    assert "수원지방법원 귀중" in v["content"]
+
+    c.status = CaseStatus.LAWYER_REVIEW
+    db.commit()
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/fill", json={"mark": mark, "value": "수원지방법원"}).status_code == 409

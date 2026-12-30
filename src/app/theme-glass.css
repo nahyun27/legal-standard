@@ -1021,3 +1021,6 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .retainer-card { scroll-margin-top: 90px; }
 .sign-missing { align-items: center; margin-bottom: 12px; }
 .sign-missing span { flex: 1; }
+.blank-fill { display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+.blank-fill input { flex: 1; min-width: 200px; max-width: 420px; padding: 6px 10px; font-size: var(--fs-sm); }
+.blank-locked { margin: 6px 0 0; color: #92400e; font-size: var(--fs-sm); }
