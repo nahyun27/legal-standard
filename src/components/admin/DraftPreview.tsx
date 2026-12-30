@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, CircleDashed, Download, Printer, Upload, X } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
+import ReviewChecklist from '@/components/admin/ReviewChecklist';
 
 const HEADINGS = new Set([
   '신청취지', '청구취지', '신청이유', '청구원인', '소명방법', '입증방법', '증거방법', '첨부서류', '당사자', '당사자표시',
@@ -89,10 +90,13 @@ function paperHtml(rows: { kind: Kind; text: string }[], signSrc: string | null,
   return rows.map((r) => (r.kind === 'blank' ? '<p>&nbsp;</p>' : `<p class="${r.kind}">${line(r.text)}</p>`)).join('');
 }
 
-export default function DraftPreview({ caseId, version, title, content, sections, leaks, blanks, canAdopt, adoptedFileId, signatureUrl, onAdopt, onUploadEdited, onSubmitReview, onClose }: {
+export default function DraftPreview({ caseId, version, title, content, sections, leaks, blanks, canAdopt, adoptedFileId, signatureUrl, isLawyer, checklist, retainerOk, onAdopt, onApprove, onUploadEdited, onSubmitReview, onClose }: {
   caseId: number; version: number; title: string; content: string; sections: string[]; leaks: number; blanks: Blank[];
   canAdopt: boolean; adoptedFileId: number | null; signatureUrl: string | null;
-  onAdopt: (ack: { ack_leaks: boolean; ack_blanks: boolean }) => Promise<void>; onUploadEdited: (f: File) => Promise<void>; onSubmitReview: () => Promise<void>; onClose: () => void;
+  /** 변호사면 확정하면서 검수까지(수임약정 서명 전이면 확정만) */
+  isLawyer: boolean; checklist: string[]; retainerOk: boolean;
+  onAdopt: (ack: { ack_leaks: boolean; ack_blanks: boolean; checklist?: string[] }) => Promise<boolean>;
+  onApprove: (checklist: string[]) => Promise<void>; onUploadEdited: (f: File) => Promise<void>; onSubmitReview: () => Promise<void>; onClose: () => void;
 }) {
   const rows = layout(content, sections);
   const signSrc = signatureUrl ? `${API_BASE}${signatureUrl}` : null;
@@ -101,6 +105,11 @@ export default function DraftPreview({ caseId, version, title, content, sections
   const [busy, setBusy] = useState(false);
   const [ack, setAck] = useState(false);
   const [ackBlanks, setAckBlanks] = useState(false);
+  const [checked, setChecked] = useState<string[]>([]);
+  const [approved, setApproved] = useState(false);
+  // 변호사 + 수임약정 서명 완료면 확정과 검수를 한 번에
+  const review = isLawyer && retainerOk && checklist.length > 0;
+  const allChecked = checklist.every((i) => checked.includes(i));
   const sign = signSrc ? <img className="dp-sign" src={signSrc} alt="담당 변호사 서명" /> : '(인)';
   const [err, setErr] = useState<string | null>(null);
 
@@ -147,31 +156,51 @@ export default function DraftPreview({ caseId, version, title, content, sections
           {err && <p className="form-error" role="alert" style={{ margin: 0 }}>{err}</p>}
           <input ref={fileRef} type="file" hidden accept=".docx,.doc,.hwp,.hwpx,.pdf"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) wrap(async () => { await onUploadEdited(f); setUploaded(f.name); }); }} />
-          {uploaded || adoptedFileId ? (
+          {approved ? (
             <div className="dp-done">
-              <CheckCircle2 size={18} /> <span>{uploaded ? <>직접 고친 「{uploaded}」을 서면 파일로 올렸습니다.</> : '이 버전을 서면 파일로 확정했습니다.'} 아래 「파일」에서 받을 수 있습니다.</span>
-              {canAdopt && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => wrap(onSubmitReview)}>바로 검수 요청</button>}
+              <CheckCircle2 size={18} /> <span>서면을 확정하고 검수를 마쳤습니다. 사건 화면 「지금 할 일」에서 발송·제출을 진행하세요.</span>
+              <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>닫기</button>
             </div>
+          ) : uploaded || adoptedFileId ? (
+            <>
+              {canAdopt && review && <ReviewChecklist items={checklist} checked={checked} onChange={setChecked} />}
+              <div className="dp-done">
+                <CheckCircle2 size={18} /> <span>{uploaded ? <>직접 고친 「{uploaded}」을 서면 파일로 올렸습니다.</> : '이 버전을 서면 파일로 확정했습니다.'} 아래 「파일」에서 받을 수 있습니다.</span>
+                {canAdopt && (review
+                  ? <button type="button" className="btn btn-primary btn-sm" disabled={busy || !allChecked} onClick={() => wrap(async () => { await onApprove(checked); setApproved(true); })}>검수 완료 ({checked.length}/{checklist.length})</button>
+                  : !isLawyer && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => wrap(onSubmitReview)}>바로 검수 요청</button>)}
+              </div>
+            </>
           ) : canAdopt ? (
-            <div className="dp-adopt">
-              {leaks > 0 && (
-                <label className="consent dp-ack">
-                  <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-                  <span><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> 예시 서면에서 섞여 든 것 같은 낱말 {leaks}개를 확인했고, 다른 의뢰인의 정보가 아닙니다</span>
-                </label>
-              )}
-              {blanks.length > 0 && (
-                <label className="consent dp-ack">
-                  <input type="checkbox" checked={ackBlanks} onChange={(e) => setAckBlanks(e.target.checked)} />
-                  <span><CircleDashed size={14} style={{ verticalAlign: -2 }} /> 비어 있는 곳 {blanks.length}개를 확인했고, 빈칸인 채로 확정합니다</span>
-                </label>
-              )}
-              <span className="sub">Word로 받아 직접 고쳤다면 고친 파일을 올려 확정하세요.</span>
-              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={15} /> 고친 파일 올려 확정</button>
-              <button type="button" className="btn btn-primary" disabled={busy || (leaks > 0 && !ack) || (blanks.length > 0 && !ackBlanks)} onClick={() => wrap(() => onAdopt({ ack_leaks: ack, ack_blanks: ackBlanks }))}>이 버전으로 서면 확정</button>
-            </div>
+            <>
+              {review && <ReviewChecklist items={checklist} checked={checked} onChange={setChecked} />}
+              <div className="dp-adopt">
+                {leaks > 0 && (
+                  <label className="consent dp-ack">
+                    <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+                    <span><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> 예시 서면에서 섞여 든 것 같은 낱말 {leaks}개를 확인했고, 다른 의뢰인의 정보가 아닙니다</span>
+                  </label>
+                )}
+                {blanks.length > 0 && (
+                  <label className="consent dp-ack">
+                    <input type="checkbox" checked={ackBlanks} onChange={(e) => setAckBlanks(e.target.checked)} />
+                    <span><CircleDashed size={14} style={{ verticalAlign: -2 }} /> 비어 있는 곳 {blanks.length}개를 확인했고, 빈칸인 채로 확정합니다</span>
+                  </label>
+                )}
+                <span className="sub">
+                  {isLawyer && !retainerOk
+                    ? '의뢰인이 수임약정에 서명하기 전이라 지금은 서면 확정만 됩니다. 서명 뒤 사건 화면 「지금 할 일」에서 검수를 마치세요.'
+                    : 'Word로 받아 직접 고쳤다면 고친 파일을 올려 확정하세요.'}
+                </span>
+                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={15} /> 고친 파일 올려 확정</button>
+                <button type="button" className="btn btn-primary" disabled={busy || (leaks > 0 && !ack) || (blanks.length > 0 && !ackBlanks) || (review && !allChecked)}
+                  onClick={() => wrap(async () => { if (await onAdopt({ ack_leaks: ack, ack_blanks: ackBlanks, ...(review ? { checklist: checked } : {}) })) setApproved(true); })}>
+                  {review ? `확정하고 검수 완료 (${checked.length}/${checklist.length})` : '이 버전으로 서면 확정'}
+                </button>
+              </div>
+            </>
           ) : (
-            <p className="sub" style={{ margin: 0 }}>서면 확정은 수임을 확정한 뒤(서면 준비 단계)에 할 수 있습니다. 지금은 Word로 받거나 인쇄해 볼 수 있습니다.</p>
+            <p className="sub" style={{ margin: 0 }}>{adoptedFileId ? '이 버전을 서면 파일로 확정했습니다. 검수가 시작된 뒤에는 서면을 바꿀 수 없습니다.' : '서면 확정은 수임을 확정한 뒤(서면 준비 단계)에 할 수 있습니다. 지금은 Word로 받거나 인쇄해 볼 수 있습니다.'}</p>
           )}
         </footer>
       </div>

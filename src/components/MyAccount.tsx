@@ -22,6 +22,8 @@ const NEXT_STEP: Record<string, string> = {
   rejected: '수임하지 않게 되어 결제 금액을 전부 돌려드렸어요',
   canceled: '취소한 사건이에요',
 };
+// 수임 확정 뒤 의뢰인이 수임약정에 아직 서명하지 않았으면 그게 '지금 할 일'(서명 전에는 검수를 마칠 수 없다)
+const needsSign = (c: CaseDetail) => !!c.retainer?.required && !c.retainer.signed_at && ['in_progress', 'lawyer_review'].includes(c.status);
 const PROVIDER_LABEL = { kakao: '카카오', naver: '네이버', dev: '개발용', password: '이메일' } as const;
 
 export default function MyAccount() {
@@ -103,7 +105,9 @@ export default function MyAccount() {
                   <h3>{c.service_name}</h3>
                   <p>{c.opponent_name ? `상대방 ${c.opponent_name} · ` : ''}접수 {fmtDate(c.created_at)}{c.due_at && !['delivered', 'rejected'].includes(c.status) ? ` · 납기 ${fmtDate(c.due_at)}` : ''}</p>
                   <span className="price price-sm" style={{ marginTop: 8 }}>{c.total ? won(c.total) : '개별 견적'}</span>
-                  {NEXT_STEP[c.status] && <p className={`case-next${c.status === 'pending_payment' ? ' is-todo' : ''}`}>{NEXT_STEP[c.status]} →</p>}
+                  {needsSign(c)
+                    ? <p className="case-next is-todo">수임약정에 서명해 주세요. 서명하셔야 담당 변호사가 서면을 확정하고 제출할 수 있어요 →</p>
+                    : NEXT_STEP[c.status] && <p className={`case-next${c.status === 'pending_payment' ? ' is-todo' : ''}`}>{NEXT_STEP[c.status]} →</p>}
                   <div className="case-progress" aria-label="진행 정도"><span style={{ width: `${PROGRESS[c.status] ?? 0}%` }} /></div>
                 </Link>
               ))}

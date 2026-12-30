@@ -8,6 +8,7 @@ import DraftPanel from '@/components/admin/DraftPanel';
 import IntakeAnswers from '@/components/admin/IntakeAnswers';
 import { useReason } from '@/components/admin/ReasonDialog';
 import { ACTION_LABEL, StatusPill } from '@/components/admin/ui';
+import ReviewChecklist from '@/components/admin/ReviewChecklist';
 import { api, fileUrl, fmtDate, fmtSize, upload, type Charge, type CostLine } from '@/lib/api';
 import { won } from '@/lib/format';
 
@@ -107,6 +108,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
   const docs = c.files.filter((f) => f.kind === 'document');
   const evidence = c.files.filter((f) => f.kind === 'evidence');
   const latestDoc = docs[docs.length - 1];
+  const retainerMissing = !!c.retainer && !c.retainer.signed_at;
   const lawyerOnly = !staff.is_lawyer && <p className="sub">이 단계는 변호사만 처리할 수 있습니다.</p>;
   const answered = Object.keys(c.intake.answers ?? {}).length;
   const intakeCard = (
@@ -223,13 +225,34 @@ export default function AdminCaseDetail({ id }: { id: number }) {
               <>
                 <p className="sub" style={{ marginBottom: 12 }}>
                   {docs.length === 0
-                    ? <>아래 「서면 초안」에서 <b>미리보기·확정</b>을 누르면 서면 파일이 됩니다. 직접 만든 파일은 「서면 올리기」로 올리세요. 그다음 변호사 검수를 요청합니다.</>
-                    : <>서면 파일 {docs.length}개 · 마지막: {latestDoc?.filename}. 검수를 요청하세요. 검수가 끝난 뒤에는 서면을 바꿀 수 없습니다.</>}
+                    ? (staff.is_lawyer
+                      ? <>아래 「서면 초안」에서 <b>미리보기·확정</b>을 열어 체크리스트를 확인하고 확정하면 검수까지 한 번에 끝납니다. 직접 만든 파일은 「서면 올리기」로 올리세요.</>
+                      : <>아래 「서면 초안」에서 <b>미리보기·확정</b>을 누르면 서면 파일이 됩니다. 직접 만든 파일은 「서면 올리기」로 올리세요. 그다음 변호사 검수를 요청합니다.</>)
+                    : staff.is_lawyer
+                      ? <>서면 파일 {docs.length}개. 체크리스트를 확인하고 검수를 마치세요. 검수가 끝난 뒤에는 서면을 바꿀 수 없습니다.</>
+                      : <>서면 파일 {docs.length}개 · 마지막: {latestDoc?.filename}. 검수를 요청하세요. 검수가 끝난 뒤에는 서면을 바꿀 수 없습니다.</>}
                 </p>
+                {staff.is_lawyer && latestDoc && (
+                  <>
+                    <a href={fileUrl(latestDoc.id)} className="file-row" style={{ marginBottom: 12 }}>
+                      <FileText size={17} /><span>검수 대상: {latestDoc.filename}</span><small>{fmtDate(latestDoc.created_at, true)}</small><Download size={15} />
+                    </a>
+                    {retainerMissing && (
+                      <p className="banner banner-warn" style={{ marginBottom: 12 }}>
+                        <AlertTriangle size={16} /> 의뢰인이 전자 수임약정에 아직 서명하지 않았습니다. 서명 전에는 검수를 마칠 수 없습니다(고객에게 서명 요청 알림을 보냈습니다).
+                      </p>
+                    )}
+                    <ReviewChecklist items={c.checklist} checked={checked} onChange={setChecked} />
+                  </>
+                )}
                 <input ref={fileInput} type="file" hidden onChange={(e) => uploadDoc(e.target.files)} />
                 <div className="action-row">
                   <button className="btn btn-ghost" disabled={busy} onClick={() => fileInput.current?.click()}><Paperclip size={15} /> 서면 올리기</button>
-                  <button className="btn btn-primary" disabled={busy || docs.length === 0} onClick={() => act('submit-review')}>검수 요청</button>
+                  {staff.is_lawyer && docs.length > 0 ? (
+                    <button className="btn btn-primary" disabled={busy || retainerMissing || checked.length < c.checklist.length} onClick={() => act('approve', { checklist: checked })}>
+                      검수 완료 ({checked.length}/{c.checklist.length})
+                    </button>
+                  ) : <button className="btn btn-primary" disabled={busy || docs.length === 0} onClick={() => act('submit-review')}>검수 요청</button>}
                 </div>
               </>
             )}
@@ -241,21 +264,14 @@ export default function AdminCaseDetail({ id }: { id: number }) {
                     <FileText size={17} /><span>검수 대상: {latestDoc.filename}</span><small>{fmtDate(latestDoc.created_at, true)}</small><Download size={15} />
                   </a>
                 )}
-                {c.retainer && !c.retainer.signed_at && (
+                {retainerMissing && (
                   <p className="banner banner-warn" style={{ marginBottom: 12 }}>
                     <AlertTriangle size={16} /> 의뢰인이 전자 수임약정에 아직 서명하지 않았습니다. 서명 전에는 검수를 마칠 수 없습니다(고객에게 서명 요청 알림을 보냈습니다).
                   </p>
                 )}
                 {staff.is_lawyer ? (
                   <>
-                    <div className="checklist">
-                      {c.checklist.map((item) => (
-                        <label key={item} className="consent">
-                          <input type="checkbox" checked={checked.includes(item)} onChange={(e) => setChecked(e.target.checked ? [...checked, item] : checked.filter((x) => x !== item))} />
-                          {item}
-                        </label>
-                      ))}
-                    </div>
+                    <ReviewChecklist items={c.checklist} checked={checked} onChange={setChecked} />
                     <div className="action-row">
                       <button className="btn btn-primary" disabled={busy || checked.length < c.checklist.length} onClick={() => act('approve', { checklist: checked })}>
                         검수 완료 ({checked.length}/{c.checklist.length})

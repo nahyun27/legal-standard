@@ -13,8 +13,9 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.admin import get_staff_user, require, staff_case
+from app.api.admin import check_approve, do_approve, get_staff_user, require, staff_case
 from app.core.audit import record
+from app.core.catalog import get_product
 from app.core.config import settings
 from app.core.database import get_db
 from app.core import storage
@@ -85,6 +86,7 @@ def list_drafts(case_id: int, staff: User = Depends(get_staff_user), db: Session
     db.expire_all()  # 백그라운드 생성이 다른 세션에서 바꾼 내용을 다시 읽는다
     rows = db.scalars(select(DocumentDraft).where(DocumentDraft.case_id == c.id).order_by(DocumentDraft.version.desc())).all()
     tpl = template_for(c.service_slug)
+    product = get_product(c.service_slug)
     names = _names(db, list(rows))
     found = _leaks(db, c, list(rows))
     lawyer = fill.lawyer_of(db, c)
@@ -95,6 +97,10 @@ def list_drafts(case_id: int, staff: User = Depends(get_staff_user), db: Session
         "can_generate": c.status in [s.value for s in DRAFTABLE],
         # 서면 확정(초안 → 서면 파일)은 서면 준비 단계에서만 — 검수 이후에는 서면을 바꿀 수 없다
         "can_adopt": c.status == CaseStatus.IN_PROGRESS,
+        # 변호사는 확정하면서 검수까지 끝낸다 — 체크리스트와 수임약정 서명 여부(서명 전이면 검수 완료 불가)
+        "is_lawyer": staff.is_lawyer,
+        "checklist": list(product.checklist_for(c.track)) if product else [],
+        "retainer_ok": not (product and product.needs_retainer(c.track)) or bool(c.retainer),
         "adopted": _adopted(db, c.id),
         # 담당 변호사의 서명 이미지 — 미리보기의 [담당변호사 서명] 자리에 그린다(없으면 '(인)')
         "lawyer_name": getattr(lawyer, "name", None),
@@ -153,13 +159,18 @@ class AdoptIn(BaseModel):
     ack_leaks: bool = False
     # 빈칸(담당 변호사·생년월일 등 아직 정해지지 않은 값, [확인 필요] 자리)이 남아 있어도 확인했다는 표시가 있어야 확정한다
     ack_blanks: bool = False
+    # 변호사가 확정하면서 검수 체크리스트까지 확인하면 검수 요청 없이 바로 검수 완료
+    checklist: list[str] | None = None
 
 
 @router.post("/cases/{case_id}/drafts/{version}/adopt")
-def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
-    """이 초안 버전을 서면 파일(.docx)로 확정 — '서면 올리기'와 같은 서면 파일이 되고, 이어서 검수를 요청한다."""
+def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, background: BackgroundTasks,
+                staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+    """이 초안 버전을 서면 파일(.docx)로 확정 — '서면 올리기'와 같은 서면 파일이 된다.
+    checklist 를 함께 보내면(변호사) 같은 자리에서 검수 완료까지 — 전제(수임약정 서명·체크리스트)를 먼저 확인해 반쯤 끝난 상태를 남기지 않는다."""
     c = staff_case(db, case_id)
     require(c, CaseStatus.IN_PROGRESS)
+    required = check_approve(c, staff, payload.checklist) if payload.checklist is not None else None
     d = _ready(db, c.id, version)
     rows = db.scalars(select(DocumentDraft).where(DocumentDraft.case_id == c.id)).all()
     found = _leaks(db, c, list(rows)).get(d.id) or []  # 화면과 같은 기준(이 사건에서 참고한 예시 서면 전체)
@@ -181,8 +192,12 @@ def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, 
            detail={"file_id": f.id, "kind": "document", "filename": f.filename, "sha256": f.sha256, "from_draft": version}, request=request)
     record(db, "draft.adopt", actor_id=staff.id, target_type="case", target_id=c.id,
            detail={"version": version, "file_id": f.id, "leaks_acknowledged": len(found), "blanks_acknowledged": len(empty)}, request=request)
+    if required is not None:
+        db.refresh(c)  # 방금 넣은 서면 파일을 c.files 에 반영
+        do_approve(db, c, staff, required, request, background)
+        return {"file_id": f.id, "filename": f.filename, "approved": True}
     db.commit()
-    return {"file_id": f.id, "filename": f.filename}
+    return {"file_id": f.id, "filename": f.filename, "approved": False}
 
 
 @router.post("/cases/{case_id}/drafts/generate")

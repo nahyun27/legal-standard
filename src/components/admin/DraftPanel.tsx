@@ -29,6 +29,10 @@ interface DraftList {
   /** 담당 변호사 서명 이미지 주소(없으면 null → 서명 자리에 '(인)') */
   signature_url: string | null;
   lawyer_name: string | null;
+  /** 변호사는 확정하면서 검수까지 끝낸다(검수 요청 없이) — 체크리스트·수임약정 서명 여부 */
+  is_lawyer: boolean;
+  checklist: string[];
+  retainer_ok: boolean;
 }
 
 interface DraftingStatus { enabled: boolean; provider: string | null; model: string | null }
@@ -119,9 +123,19 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
     }
   }
 
-  async function adopt(ack: { ack_leaks: boolean; ack_blanks: boolean }) {
-    if (!current) return;
-    await api(`/admin/cases/${caseId}/drafts/${current.version}/adopt`, { method: 'POST', body: JSON.stringify(ack) });
+  /** 서면 확정 — checklist 를 함께 보내면(변호사) 검수 완료까지. 검수까지 끝났으면 true */
+  async function adopt(ack: { ack_leaks: boolean; ack_blanks: boolean; checklist?: string[] }) {
+    if (!current) return false;
+    const r = await api<{ approved: boolean }>(`/admin/cases/${caseId}/drafts/${current.version}/adopt`, { method: 'POST', body: JSON.stringify(ack) });
+    await load();
+    onChange?.();
+    return r.approved;
+  }
+
+  /** 직접 고친 파일을 올린 뒤 변호사가 바로 검수 완료 */
+  async function approve(checklist: string[]) {
+    await api(`/admin/cases/${caseId}/approve`, { method: 'POST', body: JSON.stringify({ checklist }) });
+    setUploaded(null);
     await load();
     onChange?.();
   }
@@ -153,7 +167,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
         {st?.enabled ? <>AI 초안 사용 가능 · {st.provider === 'fake' ? '개발용 가짜 모델' : st.model}</> : 'AI 초안 생성이 아직 설정되지 않았습니다. 직접 작성은 할 수 있습니다.'}
         {' · '}템플릿: {data.template.title}{data.template.placeholder && ' (임시안, 변호사 템플릿으로 교체 예정)'}
       </p>
-      <p className="sub">초안은 고객에게 보이지 않습니다. 「미리보기」에서 서면 모양을 보고 「이 버전으로 서면 확정」을 누르면 서면 파일이 되고, 검수를 요청할 수 있습니다. Word로 받아 직접 고쳤다면 「고친 파일 올려 확정」으로 올리면 됩니다.
+      <p className="sub">초안은 고객에게 보이지 않습니다. 「미리보기」에서 서면 모양을 보고 {data.is_lawyer ? '검수 체크리스트를 확인하고 「확정하고 검수 완료」를 누르면 서면 파일이 되고 검수까지 끝납니다.' : '「이 버전으로 서면 확정」을 누르면 서면 파일이 되고, 검수를 요청할 수 있습니다.'} Word로 받아 직접 고쳤다면 「고친 파일 올려 확정」으로 올리면 됩니다.
         {' '}담당 변호사 이름·작성일·의뢰인 생년월일은 수임 확정·수임약정 서명 뒤 자동으로 채워지고, 서명란에는 {data.signature_url ? <>{data.lawyer_name ?? '담당'} 변호사의 등록 서명이 들어갑니다.</> : <>등록한 서명이 없으면 &lsquo;(인)&rsquo;이 들어갑니다(서명은 「설정」에서 등록).</>}</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <input ref={fileRef} type="file" hidden accept=".docx,.doc,.hwp,.hwpx,.pdf"
@@ -161,7 +175,9 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
       {uploaded && (
         <div className="banner banner-good draft-uploaded">
           <CheckCircle2 size={16} /> <span>직접 고친 「{uploaded}」을 서면 파일로 올렸습니다.</span>
-          {data.can_adopt && <button className="btn btn-primary btn-sm" onClick={() => submitReview().catch((err) => setError((err as Error).message))}>바로 검수 요청</button>}
+          {data.can_adopt && (data.is_lawyer
+            ? <span className="sub">위 「지금 할 일」에서 체크리스트를 확인하고 검수를 마치세요.</span>
+            : <button className="btn btn-primary btn-sm" onClick={() => submitReview().catch((err) => setError((err as Error).message))}>바로 검수 요청</button>)}
         </div>
       )}
 
@@ -265,7 +281,8 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
       {preview && current?.status === 'ready' && (
         <DraftPreview caseId={caseId} version={current.version} title={data.template.title} content={current.content} sections={data.template.sections}
           leaks={current.leaks?.length ?? 0} blanks={current.blanks ?? []} canAdopt={data.can_adopt} adoptedFileId={data.adopted[String(current.version)] ?? null}
-          signatureUrl={data.signature_url} onAdopt={adopt} onUploadEdited={uploadEdited} onSubmitReview={submitReview} onClose={() => setPreview(false)} />
+          signatureUrl={data.signature_url} isLawyer={data.is_lawyer} checklist={data.checklist} retainerOk={data.retainer_ok}
+          onAdopt={adopt} onApprove={approve} onUploadEdited={uploadEdited} onSubmitReview={submitReview} onClose={() => setPreview(false)} />
       )}
       {data.items.length === 0 && editing && (
         <div className="draft-view">

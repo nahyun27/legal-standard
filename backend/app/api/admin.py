@@ -695,32 +695,50 @@ def submit_review(case_id: int, request: Request, staff: User = Depends(get_staf
     return case_row(c, db)
 
 
-@router.post("/cases/{case_id}/approve")
-def approve(case_id: int, payload: ApproveIn, request: Request, background: BackgroundTasks,
-            staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
-    """검수 완료 — 변호사만, 체크리스트 전 항목 확인 필수. 승인한 서면(최신본)을 고정한다."""
-    c = staff_case(db, case_id)
-    require(c, CaseStatus.LAWYER_REVIEW)
+def check_approve(c, staff: User, checklist: list[str]) -> set[str]:
+    """검수 완료 전제 — 변호사만, (필요한 상품이면) 의뢰인 수임약정 서명, 체크리스트 전 항목. 확인한 항목 집합을 돌려준다."""
     if not staff.is_lawyer:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="검수 완료는 변호사만 할 수 있습니다.")
     product = get_product(c.service_slug)
     if product and product.needs_retainer(c.track) and not c.retainer:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="의뢰인이 전자 수임약정에 아직 서명하지 않았습니다. 서명 후 검수를 마칠 수 있습니다.")
     required = set(product.checklist_for(c.track) if product else ())
-    if not required.issubset(set(payload.checklist)):
+    if not required.issubset(set(checklist)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="검수 체크리스트를 모두 확인해 주세요.")
+    return required
+
+
+def do_approve(db: Session, c, staff: User, required: set[str], request: Request, background: BackgroundTasks) -> None:
+    """검수 완료 처리 — 승인한 서면(최신본)을 고정한다. 서면 준비 단계에서 변호사가 바로 마치면 검수 요청을 겸한다."""
+    direct = c.status == CaseStatus.IN_PROGRESS
+    if direct:
+        c.submitted_at = now()
+        record(db, "case.submit_review", actor_id=staff.id, target_type="case", target_id=c.id, detail={"direct": True}, request=request)
     doc = max((f for f in c.files if f.kind == "document"), key=lambda f: f.id)
     started = c.review_started_at or c.submitted_at
     elapsed = int((now() - aware(started)).total_seconds()) if started else None
     c.review_seconds = elapsed
     c.status, c.reviewer_id, c.approved_at, c.approved_file_id, c.review_checklist = CaseStatus.APPROVED, staff.id, now(), doc.id, sorted(required)
     record(db, "case.approve", actor_id=staff.id, target_type="case", target_id=c.id,
-           detail={"file_id": doc.id, "sha256": doc.sha256, "review_seconds": elapsed}, request=request)
+           detail={"file_id": doc.id, "sha256": doc.sha256, "review_seconds": elapsed, "direct": direct}, request=request)
     db.commit()
     # 최종본에서 배우기(예시 서면 검토 대기에 넣기·AI 초안과 비교) — 응답 뒤 백그라운드, 실패해도 검수에는 영향 없음
     from app.drafting.learn import run_after_approve
 
     background.add_task(run_after_approve, db.get_bind(), c.id)
+
+
+@router.post("/cases/{case_id}/approve")
+def approve(case_id: int, payload: ApproveIn, request: Request, background: BackgroundTasks,
+            staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+    """검수 완료 — 변호사만, 체크리스트 전 항목 확인 필수. 변호사는 서면 준비 단계에서 검수 요청 없이 바로 마칠 수 있다."""
+    c = staff_case(db, case_id)
+    if c.status not in (CaseStatus.LAWYER_REVIEW, CaseStatus.IN_PROGRESS):
+        require(c, CaseStatus.LAWYER_REVIEW)
+    required = check_approve(c, staff, payload.checklist)
+    if not any(f.kind == "document" for f in c.files):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="검수할 서면 파일이 없습니다. 서면을 먼저 확정하거나 올려 주세요.")
+    do_approve(db, c, staff, required, request, background)
     return case_row(c, db)
 
 

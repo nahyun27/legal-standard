@@ -1000,6 +1000,11 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .blank-tag.is-auto { background: #64748b; }
 .dp-blanks { width: min(794px, 100%); margin: 0 auto 14px; }
 .dp-blanks .blank-list { margin: 0; background: #fff; }
+.checklist-all { background: var(--gray-50, #f8fafc); margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+.checklist-all .sub { margin-left: auto; font-size: var(--fs-cap); }
+.dp-foot .checklist { grid-template-columns: 1fr 1fr; column-gap: 18px; max-height: 34vh; overflow: auto; font-size: var(--fs-sm); }
+.dp-foot .checklist .checklist-all { grid-column: 1 / -1; }
+@media (max-width: 700px) { .dp-foot .checklist { grid-template-columns: 1fr; } }
 .dp-done { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; font-size: var(--fs-sm); }
 .dp-done .btn { margin-left: auto; }
 @media (max-width: 700px) {
@@ -1009,3 +1014,8 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
   .dp-scroll { padding: 12px 8px; }
   .dp-paper { padding: 48px 22px 40px; min-height: 0; font-size: 15px; }
 }
+
+/* 내 사건: 수임약정 서명 요청 */
+.retainer-todo { align-items: center; }
+.retainer-todo span { flex: 1; }
+.retainer-card { scroll-margin-top: 90px; }

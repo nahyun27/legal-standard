@@ -400,3 +400,54 @@ def test_leak_check_reads_korean_won_units():
     draft = "20,000,000원, 10,000,000원, 5,000,000원, 150,000,000원, 7,000,000원"
     exemplar = "대여 20,000,000원, 10,000,000원, 5,000,000원, 150,000,000원, 7,000,000원"
     assert leaks.find(draft, [exemplar], known) == [{"kind": "숫자", "text": "7,000,000"}]
+
+
+def test_lawyer_adopts_and_finishes_review_at_once(client, db, fake_llm, monkeypatch):
+    """변호사는 '서면 확정'하면서 체크리스트를 확인해 검수 요청 없이 바로 검수 완료. 전제가 안 맞으면 서면 파일도 만들지 않는다."""
+    from app.models.case import CaseFile
+
+    monkeypatch.setattr("app.drafting.learn.run_after_approve", lambda *a, **k: None)
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    c.track = "atty"  # 변호사 대리 — 수임약정 서명이 있어야 검수 완료
+    db.commit()
+    make_user(client, db, "변호사", lawyer=True)
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": "지급명령신청서\n\n채무자는 채권자에게 5,000,000원을 지급하라.\n\n서울가상지방법원 귀중"}).status_code == 200
+    body = drafts(client, c.id)
+    items = body["checklist"]
+    assert body["is_lawyer"] is True and len(items) > 0 and body["retainer_ok"] is False
+
+    # 수임약정 서명 전 → 409, 서면 파일도 남지 않는다
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={"checklist": items})
+    assert r.status_code == 409 and "수임약정" in r.json()["detail"]
+    assert db.query(CaseFile).filter_by(case_id=c.id).count() == 0
+
+    c.retainer = {"signed_at": "2026-12-30T10:00:00+09:00", "birth": "1990-01-01", "address": "서울특별시 가상구 가상로 1", "name": "홍길동", "sha256": "x"}
+    db.commit()
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={"checklist": items[:-1]}).status_code == 400  # 체크리스트 덜 함
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={"checklist": items})
+    assert r.status_code == 200 and r.json()["approved"] is True, r.text
+    db.expire_all()
+    c = db.get(Case, c.id)
+    assert c.status == CaseStatus.APPROVED and c.approved_file_id == r.json()["file_id"] and c.submitted_at is not None
+    actions = [a.action for a in db.query(AuditLog).filter_by(target_id=c.id).all()]
+    assert "case.submit_review" in actions and "case.approve" in actions
+
+
+def test_lawyer_can_finish_review_from_in_progress_with_uploaded_file(client, db, monkeypatch):
+    """직접 고친 파일을 올린 뒤에도 변호사는 검수 요청 없이 바로 검수 완료. 변호사가 아니면 못 한다."""
+    monkeypatch.setattr("app.drafting.learn.run_after_approve", lambda *a, **k: None)
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    c.retainer = {"signed_at": "2026-12-30T10:00:00+09:00", "birth": "1990-01-01", "address": "서울특별시 가상구 가상로 1", "name": "홍길동", "sha256": "x"}
+    db.commit()
+    make_user(client, db, "직원", admin=True)
+    items = drafts(client, c.id)["checklist"]
+    assert client.post(f"/api/v1/admin/cases/{c.id}/approve", json={"checklist": items}).status_code == 403
+    make_user(client, db, "변호사", lawyer=True)
+    assert client.post(f"/api/v1/admin/cases/{c.id}/approve", json={"checklist": items}).status_code == 400  # 서면 파일 없음
+    up = client.post(f"/api/v1/admin/cases/{c.id}/files", data={"kind": "document"}, files={"file": ("고친서면.docx", b"PK\x03\x04 fake", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")})
+    assert up.status_code == 200, up.text
+    r = client.post(f"/api/v1/admin/cases/{c.id}/approve", json={"checklist": items})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "approved"

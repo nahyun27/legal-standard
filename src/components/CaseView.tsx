@@ -114,6 +114,12 @@ export default function CaseView({ id, justPaid }: { id: number; justPaid: boole
           표준 서비스로 진행하기 어려워 결제금액 전액을 반환했습니다.{c.reject_reason && <><br /><b>사유</b> {c.reject_reason}</>}
         </div>
       )}
+      {c.retainer?.required && !c.retainer.signed_at && ['in_progress', 'lawyer_review'].includes(c.status) && (
+        <div className="banner banner-warn retainer-todo">
+          <FileSignature size={18} /> <span><b>수임약정 서명이 필요해요.</b> 서명하셔야 담당 변호사가 서면을 확정하고 제출할 수 있어요.</span>
+          <button className="btn btn-primary btn-sm" onClick={() => document.getElementById('retainer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>서명하러 가기</button>
+        </div>
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
       {busy && <p className="sub" role="status">{busy}</p>}
 
@@ -267,7 +273,7 @@ function RetainerCard({ caseId, signedAt, clientName, onSigned }: {
   }
 
   return (
-    <div className={`card retainer-card${signedAt ? '' : ' needs-sign'}`}>
+    <div id="retainer" className={`card retainer-card${signedAt ? '' : ' needs-sign'}`}>
       <h3><FileSignature size={18} /> 수임약정</h3>
       {signedAt ? (
         <p>{fmtDate(signedAt, true)}에 전자 서명했습니다. <button className="link-btn" onClick={() => setOpen(!open)}>{open ? '접기' : '약정서 보기'}</button></p>
