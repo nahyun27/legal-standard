@@ -742,6 +742,7 @@ def do_approve(db: Session, c, staff: User, required: set[str], request: Request
     record(db, "case.approve", actor_id=staff.id, target_type="case", target_id=c.id,
            detail={"file_id": doc.id, "sha256": doc.sha256, "review_seconds": elapsed, "direct": direct}, request=request)
     db.commit()
+    notify(db, db.get(User, c.user_id), "approved", c)  # 발송 전에 의뢰인이 확정 서면을 확인하게
     # 최종본에서 배우기(예시 서면 검토 대기에 넣기·AI 초안과 비교) — 응답 뒤 백그라운드, 실패해도 검수에는 영향 없음
     from app.drafting.learn import run_after_approve
 
@@ -785,6 +786,21 @@ def deliver(case_id: int, payload: DeliverIn, request: Request, staff: User = De
     record(db, "case.deliver", actor_id=staff.id, target_type="case", target_id=c.id, reason=payload.note, request=request)
     db.commit()
     notify(db, db.get(User, c.user_id), "delivered", c)
+    return case_row(c, db)
+
+
+@router.post("/cases/{case_id}/delivery-note")
+def edit_delivery_note(case_id: int, payload: DeliverIn, request: Request, staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> dict:
+    """발송·제출 내역 고치기(등기번호·접수번호를 잘못 적은 경우) — 고친 전후를 기록에 남긴다. 고객 알림은 다시 보내지 않는다."""
+    c = staff_case(db, case_id)
+    require(c, CaseStatus.DELIVERED)
+    before = c.delivery_note
+    if (payload.note or "").strip() == (before or "").strip():
+        return case_row(c, db)
+    c.delivery_note = payload.note.strip()
+    record(db, "case.delivery_note", actor_id=staff.id, target_type="case", target_id=c.id,
+           detail={"before": before, "after": c.delivery_note}, request=request)
+    db.commit()
     return case_row(c, db)
 
 

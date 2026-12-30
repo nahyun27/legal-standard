@@ -153,6 +153,12 @@ def test_document_frozen_after_review_and_delivered_to_customer(client, db):
     # 검수 승인 후에는 서면을 바꿔치기할 수 없다
     swap = client.post(f"/api/v1/admin/cases/{c['id']}/files", data={"kind": "document"}, files={"file": ("x.pdf", io.BytesIO(b"SWAP"), "application/pdf")})
     assert swap.status_code == 409
+    # 검수 완료 뒤 발송 전 — 의뢰인이 검수 승인된 서면만 미리 확인할 수 있다
+    login_as(client, "고객")
+    body = client.get(f"/api/v1/cases/{c['id']}").json()
+    assert body["status"] == "approved" and [f["id"] for f in body["files"] if f["kind"] == "document"] == [doc_id]
+    assert client.get(f"/api/v1/files/{doc_id}").content == b"DRAFT"
+    login_as(client, "변호사")
     assert client.post(f"/api/v1/admin/cases/{c['id']}/deliver", json={"note": "전자소송 접수번호 2026차전1234"}).status_code == 200
     login_as(client, "고객")
     body = client.get(f"/api/v1/cases/{c['id']}").json()

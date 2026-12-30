@@ -17,7 +17,7 @@ const NEXT_STEP: Record<string, string> = {
   reviewing: '담당 변호사가 수임 여부를 검토하고 있어요',
   in_progress: '담당 변호사가 서면을 준비하고 있어요',
   lawyer_review: '담당 변호사가 서면을 최종 검토하고 있어요',
-  approved: '서면이 확정되어 발송·제출을 준비하고 있어요',
+  approved: '서면이 확정됐어요 — 발송 전에 서면을 확인해 주세요',
   delivered: '완성된 서면을 확인할 수 있어요',
   rejected: '수임하지 않게 되어 결제 금액을 전부 돌려드렸어요',
   canceled: '취소한 사건이에요',

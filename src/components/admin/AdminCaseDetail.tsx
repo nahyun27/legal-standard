@@ -41,7 +41,7 @@ interface Detail {
 }
 
 const PAY_STATUS: Record<string, string> = { ready: '결제 시도', done: '결제 완료', canceled: '환불', failed: '실패' };
-const NOTIFY_EVENT: Record<string, string> = { paid: '결제 완료', accepted: '수임 확정', rejected: '불성립·환불', delivered: '발송 완료', reminder: '결제 대기 안내', quoted: '견적 안내', retainer: '수임약정 서명 요청', charge: '추가 요금 청구' };
+const NOTIFY_EVENT: Record<string, string> = { paid: '결제 완료', accepted: '수임 확정', rejected: '불성립·환불', approved: '검수 완료·서면 확인 요청', delivered: '발송 완료', reminder: '결제 대기 안내', quoted: '견적 안내', retainer: '수임약정 서명 요청', charge: '추가 요금 청구' };
 const NOTIFY_STATUS: Record<string, string> = { sent: '발송', skipped: '미발송(채널 없음)', failed: '실패' };
 
 // 진행 단계(기획서 IX 공정) — 사건 상태가 몇 번째 단계인지, 각 단계가 끝난 시각
@@ -68,6 +68,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
   const [conflictOk, setConflictOk] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
   const [note, setNote] = useState('');
+  const [editNote, setEditNote] = useState<string | null>(null);
   const [memo, setMemo] = useState('');
   const [addonKey, setAddonKey] = useState('');
   const [addonOpt, setAddonOpt] = useState('');
@@ -78,14 +79,16 @@ export default function AdminCaseDetail({ id }: { id: number }) {
   useEffect(() => { load(); api<typeof lawyers>('/admin/lawyers').then(setLawyers); }, [load]);
   useEffect(() => { if (staff.is_lawyer && lawyerId === '') setLawyerId(staff.id); }, [staff, lawyerId]);
 
-  async function act(path: string, body?: unknown) {
+  async function act(path: string, body?: unknown): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
       await api(`/admin/cases/${id}/${path}`, { method: 'POST', body: body ? JSON.stringify(body) : undefined });
       await load();
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -323,7 +326,23 @@ export default function AdminCaseDetail({ id }: { id: number }) {
               </>
             )}
 
-            {c.status === 'delivered' && <p>완료 {fmtDate(c.delivered_at, true)} · {c.delivery_note}</p>}
+            {c.status === 'delivered' && (editNote === null ? (
+              <p>완료 {fmtDate(c.delivered_at, true)} · {c.delivery_note}{' '}
+                <button type="button" className="link-btn" onClick={() => setEditNote(c.delivery_note || '')}>수정</button></p>
+            ) : (
+              <>
+                <div className="field">
+                  <label>발송·제출 내역 고치기</label>
+                  <input value={editNote} onChange={(e) => setEditNote(e.target.value)} maxLength={1000} autoFocus />
+                  <span className="hint">고객 화면에도 고친 내용으로 보입니다(알림은 다시 보내지 않음). 고치기 전 내용은 기록에 남습니다.</span>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn btn-primary btn-sm" disabled={busy || editNote.trim().length < 2}
+                    onClick={async () => { if (await act('delivery-note', { note: editNote.trim() })) setEditNote(null); }}>저장</button>
+                  <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setEditNote(null)}>취소</button>
+                </div>
+              </>
+            ))}
             {c.status === 'rejected' && <p>수임 불성립: {c.reject_reason}</p>}
           </section>
 

@@ -1,6 +1,6 @@
 """고객용 사건 API — 견적, 접수(문진 저장), 결제, 증거 업로드, 내 사건.
 
-핵심 규칙: 고객은 변호사 검수를 마치고 발송까지 끝난 사건(DELIVERED)의 "검수 승인된 서면"만 내려받을 수 있다.
+핵심 규칙: 고객은 변호사 검수를 마친 사건(APPROVED — 발송 전 확인용, DELIVERED)의 "검수 승인된 서면"만 볼 수 있다.
 그 전 단계의 초안은 서버가 거부한다(기획서 IX 원칙 1 — 검수 없이 고객에게 나가는 경로를 시스템에서 차단).
 """
 
@@ -111,8 +111,8 @@ def file_dict(f: CaseFile) -> dict:
 def case_for_customer(c: Case, db: Session) -> dict:
     lawyer = db.get(User, c.lawyer_id) if c.lawyer_id else None
     files = [f for f in c.files if f.kind == "evidence"]
-    if c.status == CaseStatus.DELIVERED and c.approved_file_id:
-        files += [f for f in c.files if f.id == c.approved_file_id]
+    if c.status in (CaseStatus.APPROVED, CaseStatus.DELIVERED) and c.approved_file_id:
+        files += [f for f in c.files if f.id == c.approved_file_id]  # 검수 완료 뒤 — 발송 전에 의뢰인이 확인할 수 있게
     return {
         "id": c.id, "case_no": c.case_no, "service_slug": c.service_slug, "service_name": c.service_name, "track": c.track,
         "units": c.units, "retainer": retainer_state(c), "charges": [charge_dict(x) for x in c.charges if x.status != "canceled"],
@@ -532,7 +532,7 @@ def can_download(user: User, f: CaseFile) -> bool:
         return False
     if f.kind == "evidence":
         return True
-    return c.status == CaseStatus.DELIVERED and c.approved_file_id == f.id
+    return c.status in (CaseStatus.APPROVED, CaseStatus.DELIVERED) and c.approved_file_id == f.id
 
 
 @router.get("/files/{file_id}")

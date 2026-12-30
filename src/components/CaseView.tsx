@@ -9,7 +9,9 @@ import { useAuth } from '@/components/AuthProvider';
 import PaymentConsent from '@/components/PaymentConsent';
 import { PageHero } from '@/components/ui';
 import { getService, serviceTitle } from '@/data/services';
-import { ApiError, api, fileUrl, fmtDate, fmtSize, upload, type CaseDetail, type CaseStatus, type Charge, type RetainerDoc } from '@/lib/api';
+import { ApiError, api, apiBlob, fileUrl, fmtDate, fmtSize, upload, type CaseDetail, type CaseStatus, type Charge, type RetainerDoc, type CaseFile } from '@/lib/api';
+import { renderDocx } from '@/lib/docxView';
+import { FIRM } from '@/lib/site';
 import { priceText, won } from '@/lib/format';
 import { NO_CONSENTS, consentsOk, startPayment, type Consents, type PayMethod } from '@/lib/payment';
 
@@ -146,6 +148,18 @@ export default function CaseView({ id, justPaid }: { id: number; justPaid: boole
 
           {c.charges.length > 0 && (
             <ChargesCard charges={c.charges} busy={!!busy} consents={consents} onConsents={setConsents} method={method} onMethod={setMethod} onPay={pay} />
+          )}
+
+          {c.status === 'approved' && documents.length > 0 && (
+            <div className="card" id="final-check">
+              <h3>발송 전 서면 확인</h3>
+              <p style={{ marginBottom: 12 }}>
+                담당 변호사가 검토·서명을 마친 서면입니다. 곧 발송·제출합니다.
+                이름·주소·금액·날짜처럼 고칠 곳이 보이면 발송 전에 {FIRM.tel ? <>{FIRM.tel}({FIRM.hours.split(' (')[0]}) 또는 </> : null}
+                <a href={`mailto:${FIRM.email}?subject=${encodeURIComponent(`[${c.case_no}] 서면 확인`)}`}>{FIRM.email}</a>로 사건번호({c.case_no})와 함께 알려 주세요.
+              </p>
+              {documents.map((f) => <DocView key={f.id} file={f} />)}
+            </div>
           )}
 
           {c.status === 'delivered' && (
@@ -346,5 +360,53 @@ function ChargesCard({ charges, busy, consents, onConsents, method, onMethod, on
         </div>
       )}
     </div>
+  );
+}
+
+
+/** 검수를 마친 서면 보기 — Word 파일은 화면에 그대로 그리고(읽기 전용), 다른 형식은 받기만 */
+function DocView({ file }: { file: CaseFile }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const isDocx = file.filename.toLowerCase().endsWith('.docx');
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>(isDocx ? 'loading' : 'failed');
+  useEffect(() => {
+    const host = ref.current;
+    if (!isDocx || !host) return;
+    let off = false;
+    const el = document.createElement('div');
+    host.replaceChildren(el);
+    apiBlob(`/files/${file.id}`).then((b) => renderDocx(b, el, el))
+      .then(() => {
+        if (off) return;
+        setState('ready');
+      })
+      .catch(() => { if (!off) setState('failed'); });
+    return () => { off = true; };
+  }, [file.id, isDocx]);
+  // 보이게 된 뒤 — A4 쪽이 카드보다 넓으면 카드 폭에 맞춰 줄인다(휴대폰 포함)
+  useEffect(() => {
+    const host = ref.current;
+    if (state !== 'ready' || !host) return;
+    const fit = () => host.querySelectorAll<HTMLElement>('section.docx').forEach((p) => {
+      p.style.zoom = '1';
+      const w = p.getBoundingClientRect().width;
+      if (w) p.style.zoom = String(Math.min(1, (host.clientWidth - 8) / w));
+    });
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [state]);
+  return (
+    <>
+      {isDocx && state !== 'failed' && (
+        <div className="doc-view">
+          {state === 'loading' && <p className="sub" style={{ textAlign: 'center', padding: '40px 0' }}>서면을 불러오는 중…</p>}
+          <div ref={ref} hidden={state !== 'ready'} />
+        </div>
+      )}
+      <a href={fileUrl(file.id)} className="file-row">
+        <FileText size={18} /><span>{file.filename}</span><small>{fmtSize(file.size)}</small><Download size={16} />
+      </a>
+    </>
   );
 }

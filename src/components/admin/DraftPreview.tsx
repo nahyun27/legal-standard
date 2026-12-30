@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, CircleDashed, Download, Printer, Upload, X } from 'lucide-react';
 import { API_BASE, apiBlob } from '@/lib/api';
+import { renderDocx } from '@/lib/docxView';
 import ReviewChecklist from '@/components/admin/ReviewChecklist';
 
 const HEADINGS = new Set([
@@ -133,11 +134,6 @@ function markBlanks(root: HTMLElement, blanks: Blank[]) {
     if (last < t.data.length) frag.append(t.data.slice(last));
     t.replaceWith(frag);
   }
-}
-
-async function renderDocx(blob: Blob, body: HTMLElement, styles: HTMLElement) {
-  const { renderAsync } = await import('docx-preview');
-  await renderAsync(blob, body, styles, { inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, renderHeaders: true, renderFooters: true, experimental: true });
 }
 
 /** 실제 Word 서면 그림. 다 그리면 onReady(그 전까지는 글 모양을 보여 준다), 못 그리면 onFail */

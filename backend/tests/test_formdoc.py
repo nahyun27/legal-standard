@@ -138,3 +138,24 @@ def test_preview_docx_numbers_blanks_without_export_log(client, db):
     assert not db.scalars(select(AuditLog).where(AuditLog.action == "draft.export")).all()
     xml = _xml(client.get(f"/api/v1/admin/cases/{c.id}/drafts/1/docx").content)
     assert "〔" not in xml and "확인 필요" not in xml
+
+
+def test_delivery_note_can_be_corrected(client, db):
+    from sqlalchemy import select
+
+    from app.models.audit import AuditLog
+    from app.models.case import CaseStatus
+    from tests.test_drafts import make_case, make_user
+
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    make_user(client, db, "변호사", lawyer=True)
+    assert client.post(f"/api/v1/admin/cases/{c.id}/delivery-note", json={"note": "등기번호 1111"}).status_code == 409  # 발송 전엔 없음
+    c.status, c.delivery_note = CaseStatus.DELIVERED, "등기번호 1111-2222"
+    db.commit()
+    r = client.post(f"/api/v1/admin/cases/{c.id}/delivery-note", json={"note": "등기번호 1111-3333"})
+    assert r.status_code == 200, r.text
+    db.refresh(c)
+    assert c.delivery_note == "등기번호 1111-3333"
+    log = db.scalars(select(AuditLog).where(AuditLog.action == "case.delivery_note")).one()
+    assert log.detail == {"before": "등기번호 1111-2222", "after": "등기번호 1111-3333"}

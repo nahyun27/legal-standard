@@ -1028,3 +1028,8 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .blank-fill { display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
 .blank-fill input { flex: 1; min-width: 200px; max-width: 420px; padding: 6px 10px; font-size: var(--fs-sm); }
 .blank-locked { margin: 6px 0 0; color: #92400e; font-size: var(--fs-sm); }
+
+/* 내 사건 — 발송 전 서면 확인(Word 서면을 그대로 그림) */
+.doc-view { max-height: 70vh; overflow: auto; background: #eef1f5; border-radius: 12px; padding: 16px 8px; margin-bottom: 12px; overscroll-behavior: contain; }
+.doc-view .docx-wrapper { background: transparent; padding: 0; display: flex; flex-direction: column; align-items: center; }
+.doc-view section.docx { box-shadow: 0 2px 10px rgba(15, 23, 42, .12); margin: 0 auto 16px; }
