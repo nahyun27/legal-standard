@@ -499,3 +499,19 @@ def test_approve_keeps_file_when_nothing_changed(client, db, fake_llm, monkeypat
     assert client.post(f"/api/v1/admin/cases/{c.id}/approve", json={"checklist": items}).status_code == 200
     db.expire_all()
     assert db.get(Case, c.id).approved_file_id == first
+
+
+def test_lawyers_list_shows_signature_and_users_filter_by_role(client, db):
+    lawyer = make_user(client, db, "가상변호", lawyer=True)
+    assert [x["has_signature"] for x in client.get("/api/v1/admin/lawyers").json() if x["id"] == lawyer.id] == [False]
+    assert client.post("/api/v1/admin/me/signature", files={"file": ("sign.png", _png(), "image/png")}).status_code == 200
+    assert [x["has_signature"] for x in client.get("/api/v1/admin/lawyers").json() if x["id"] == lawyer.id] == [True]
+
+    make_user(client, db, "고객")
+    admin = make_user(client, db, "관리자", admin=True)
+    names = lambda role: {u["name"] for u in client.get(f"/api/v1/admin/users?role={role}").json()["items"]}  # noqa: E731
+    assert names("lawyer") == {"가상변호"}
+    assert names("admin") == {"관리자"}
+    assert names("staff") == {"가상변호", "관리자"}
+    assert "고객" in names("customer") and not names("customer") & {"가상변호", "관리자"}
+    assert admin.is_admin

@@ -11,6 +11,10 @@ interface ConflictList { count: number; updated_at: string | null; sample: { nam
 export default function AdminSettings() {
   const staff = useStaff();
   const reload = useStaffReload();
+  // 수임 확정 화면의 「서명 등록하러 가기」(#signature)로 왔으면 서명 칸으로
+  useEffect(() => {
+    if (window.location.hash === '#signature') setTimeout(() => document.getElementById('signature')?.scrollIntoView({ block: 'start' }), 50);
+  }, []);
   const [list, setList] = useState<ConflictList | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +88,7 @@ export default function AdminSettings() {
       </section>
 
       {staff.is_lawyer && (
-        <section className="admin-card">
+        <section className="admin-card" id="signature" style={{ scrollMarginTop: 24 }}>
           <h2><PenLine size={17} style={{ verticalAlign: -3 }} /> 내 서명</h2>
           <p style={{ marginBottom: 10 }}>
             서명 이미지(PNG)를 올려 두면 내가 담당하는 사건 초안의 맨 끝 서명란에 미리보기·Word·서면 확정 모두 바로 들어갑니다. 없으면 &lsquo;(인)&rsquo;으로 나옵니다.

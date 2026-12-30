@@ -1019,3 +1019,5 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .retainer-todo { align-items: center; }
 .retainer-todo span { flex: 1; }
 .retainer-card { scroll-margin-top: 90px; }
+.sign-missing { align-items: center; margin-bottom: 12px; }
+.sign-missing span { flex: 1; }

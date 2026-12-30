@@ -10,12 +10,13 @@ interface Row {
   is_admin: boolean; is_lawyer: boolean; created_at: string; last_login_at: string | null;
 }
 
+const ROLES = [['', '모든 권한'], ['lawyer', '변호사'], ['admin', '관리자'], ['staff', '직원 전체'], ['customer', '일반 회원']] as const;
 const FILTERS = [['', '전체'], ['active', '정상'], ['pending', '가입 미완료'], ['suspended', '이용 정지'], ['withdrawn', '탈퇴']] as const;
 
 export default function AdminUsers() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
-  const [staffOnly, setStaffOnly] = useState(false);
+  const [role, setRole] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ items: Row[]; total: number; pages: number } | null>(null);
 
@@ -23,10 +24,10 @@ export default function AdminUsers() {
     const p = new URLSearchParams({ page: String(page) });
     if (q.trim()) p.set('q', q.trim());
     if (status) p.set('status', status);
-    if (staffOnly) p.set('role', 'staff');
+    if (role) p.set('role', role);
     const t = setTimeout(() => api<typeof data>(`/admin/users?${p}`).then(setData), q ? 250 : 0);
     return () => clearTimeout(t);
-  }, [q, status, staffOnly, page]);
+  }, [q, status, role, page]);
 
   return (
     <>
@@ -36,9 +37,9 @@ export default function AdminUsers() {
       </div>
       <div className="filters">
         <input placeholder="이름·이메일·연락처·회원번호 검색" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-        <label className="consent" style={{ flex: 'none', padding: 0 }}>
-          <input type="checkbox" checked={staffOnly} onChange={(e) => { setStaffOnly(e.target.checked); setPage(1); }} /> 직원만
-        </label>
+        <select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} aria-label="권한" style={{ flex: 'none', width: 'auto' }}>
+          {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
         <span className="sub">{data ? `${data.total}명` : ''}</span>
       </div>
       <div className="admin-card" style={{ padding: 0 }}>

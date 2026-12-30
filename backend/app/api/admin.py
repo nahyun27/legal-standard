@@ -436,6 +436,12 @@ def list_users(
         stmt = stmt.where(User.withdrawn_at.is_not(None))
     if role == "staff":
         stmt = stmt.where(or_(User.is_admin.is_(True), User.is_lawyer.is_(True)))
+    elif role == "lawyer":
+        stmt = stmt.where(User.is_lawyer.is_(True))
+    elif role == "admin":
+        stmt = stmt.where(User.is_admin.is_(True))
+    elif role == "customer":
+        stmt = stmt.where(User.is_admin.is_(False), User.is_lawyer.is_(False))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = db.scalars(stmt.order_by(User.id.desc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)).all()
     return {"items": [user_row(u) for u in rows], **page_meta(total, page)}
@@ -616,7 +622,9 @@ def case_detail(case_id: int, request: Request, staff: User = Depends(get_staff_
 def lawyers(_: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> list[dict]:
     rows = db.scalars(select(User).where(User.is_lawyer.is_(True), User.is_active.is_(True)).order_by(User.name)).all()
     load = dict(db.execute(select(Case.lawyer_id, func.count(Case.id)).where(Case.status.in_([s.value for s in OPEN_STATUSES])).group_by(Case.lawyer_id)).all())
-    return [{"id": u.id, "name": u.name, "open_cases": load.get(u.id, 0), "limit": settings.MAX_OPEN_CASES_PER_LAWYER} for u in rows]
+    # has_signature — 수임 확정 때 서명을 아직 등록하지 않은 변호사면 먼저 등록하라고 안내한다(서면 서명란에 들어간다)
+    return [{"id": u.id, "name": u.name, "open_cases": load.get(u.id, 0), "limit": settings.MAX_OPEN_CASES_PER_LAWYER,
+             "has_signature": bool(u.signature_file)} for u in rows]
 
 
 @router.post("/cases/{case_id}/accept")

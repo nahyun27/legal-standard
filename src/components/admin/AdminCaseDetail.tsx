@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, Download, FileText, Paperclip, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Check, PenLine, Download, FileText, Paperclip, ShieldCheck } from 'lucide-react';
 import { useStaff } from '@/components/admin/AdminShell';
 import DraftPanel from '@/components/admin/DraftPanel';
 import IntakeAnswers from '@/components/admin/IntakeAnswers';
@@ -58,7 +58,7 @@ export default function AdminCaseDetail({ id }: { id: number }) {
   const [c, setC] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [lawyers, setLawyers] = useState<{ id: number; name: string; open_cases: number; limit: number }[]>([]);
+  const [lawyers, setLawyers] = useState<{ id: number; name: string; open_cases: number; limit: number; has_signature: boolean }[]>([]);
   const [quoteFee, setQuoteFee] = useState('');
   const [quoteNote, setQuoteNote] = useState('');
   const [citeText, setCiteText] = useState('');
@@ -214,6 +214,19 @@ export default function AdminCaseDetail({ id }: { id: number }) {
                         {lawyers.map((l) => <option key={l.id} value={l.id} disabled={l.open_cases >= l.limit}>{l.name} (진행 {l.open_cases}/{l.limit}건{l.open_cases >= l.limit ? ' · 한도 도달' : ''})</option>)}
                       </select>
                     </div>
+                    {(() => {
+                      const pick = lawyers.find((l) => l.id === lawyerId);
+                      if (!pick || pick.has_signature) return null;
+                      const mine = pick.id === staff.id;
+                      return (
+                        <div className="banner banner-warn sign-missing">
+                          <PenLine size={16} />
+                          <span><b>{pick.name} 변호사의 서명이 아직 등록되지 않았습니다.</b> 서면 서명란에 들어갈 서명(PNG)을 먼저 등록해 주세요. 등록 전에는 서명란에 &lsquo;(인)&rsquo;이 들어갑니다.
+                            {!mine && <> {pick.name} 변호사 계정으로 로그인해 「설정 → 내 서명」에서 등록합니다.</>}</span>
+                          {mine && <Link href="/admin/settings#signature" className="btn btn-primary btn-sm">서명 등록하러 가기</Link>}
+                        </div>
+                      );
+                    })()}
                     <label className="consent"><input type="checkbox" checked={conflictOk} onChange={(e) => setConflictOk(e.target.checked)} /> 이해충돌이 없음을 확인했습니다</label>
                     <div className="action-row">
                       <button className="btn btn-primary" disabled={busy || !conflictOk || !lawyerId} onClick={() => act('accept', { lawyer_id: lawyerId, conflict_checked: true })}>수임 확정</button>
