@@ -42,7 +42,10 @@ def kind(line: str, index: int, extra: set[str]) -> str:
     return "body"
 
 
-def _run(text: str, *, bold=False, size=24, spacing=0) -> str:
+def _run(text: str, *, bold=False, size=24, spacing=0, rpr: str | None = None) -> str:
+    """rpr 을 주면(양식 문단의 글자 속성) 그대로 쓴다."""
+    if rpr is not None:
+        return f'<w:r>{rpr}<w:t xml:space="preserve">{escape(text)}</w:t></w:r>'
     rpr = f'<w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:eastAsia="{FONT}"/>' + ("<w:b/>" if bold else "") \
         + (f'<w:spacing w:val="{spacing}"/>' if spacing else "") + f'<w:sz w:val="{size}"/><w:szCs w:val="{size}"/>'
     return f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r>'
@@ -59,16 +62,16 @@ def _sign_run(n: int, png: bytes) -> str:
     if cx == SIGN_MAX_W and w and h:
         cy = int(cx * h / w)
     return (f'<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/>'
-            f'<wp:docPr id="{n}" name="서명 {n}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            f'<pic:pic><pic:nvPicPr><pic:cNvPr id="{n}" name="sign.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+            f'<wp:docPr id="{n}" name="서명 {n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            f'<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="{n}" name="sign.png"/><pic:cNvPicPr/></pic:nvPicPr>'
             '<pic:blipFill><a:blip r:embed="rIdSign"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
             f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
             '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>')
 
 
-def _body_runs(line: str, sign: bytes | None, counter: list[int]) -> str:
+def _body_runs(line: str, sign: bytes | None, counter: list[int], rpr: str | None = None) -> str:
     if SIGN not in line:
-        return _run(line)
+        return _run(line, rpr=rpr)
     out = []
     for i, part in enumerate(line.split(SIGN)):
         if i:
@@ -76,9 +79,9 @@ def _body_runs(line: str, sign: bytes | None, counter: list[int]) -> str:
                 counter[0] += 1
                 out.append(_sign_run(counter[0], sign))
             else:
-                out.append(_run("(인)"))
+                out.append(_run("(인)", rpr=rpr))
         if part:
-            out.append(_run(part))
+            out.append(_run(part, rpr=rpr))
     return "".join(out)
 
 
@@ -108,8 +111,16 @@ def body_xml(text: str, extra_headings: set[str], sign: bytes | None = None) -> 
     return "".join(out)
 
 
-def build(text: str, section_titles: list[str] | tuple[str, ...] = (), signature: bytes | None = None) -> bytes:
-    """signature: 서명 PNG. None 이면 [담당변호사 서명] 자리에 '(인)'."""
+def build(text: str, section_titles: list[str] | tuple[str, ...] = (), signature: bytes | None = None,
+          form: str | None = None, fill_text=None) -> bytes:
+    """signature: 서명 PNG. None 이면 [담당변호사 서명] 자리에 '(인)'.
+    form: 'certified-letter.atty' 처럼 변호사 기본양식 이름 — 있으면 그 양식(app/drafting/forms/)의 글꼴·문단 스타일·머리글·바닥글로.
+    fill_text: 양식 레터헤드에 든 표시([담당변호사 이메일] 등)를 채우는 함수."""
+    if form:
+        from app.drafting import formdoc
+        data = formdoc.build(text, form, section_titles, signature if signature and SIGN in text else None, fill_text)
+        if data:
+            return data
     extra = {re.sub(r"\s+", "", t) for t in section_titles}
     sign = signature if signature and SIGN in text else None
     document = (

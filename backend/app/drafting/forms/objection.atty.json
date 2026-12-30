@@ -1,0 +1,351 @@
+{
+ "source": "C02-1_불송치이의신청서_변호사용.docx",
+ "protos": [
+  {
+   "style": "TL7",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL7\"/></w:pPr>",
+   "rpr": "",
+   "text": "불송치 결정 이의신청서",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "사    건{{경찰서}} {{사건번호}} {{죄명}}",
+   "label": "사    건",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인(고소인){{고소인_성명}} ({{고소인_생년월일}}생)주소: {{고소인_주소}}연락처: {{고소인_연락처}}",
+   "label": "신청인(고소인)",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인(고소인)의 대리인 법무법인(유한) 에스제이파트너스",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "서울 중구 한강대로 416, 21층(남대문로5가, 서울스퀘어)",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "담당변호사 {{담당변호사}}",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "(전화: 02-598-1645, 팩스: 02-586-7717, 이메일: {{담당변호사_이메일}})",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "피 의 자{{피의자_성명}}",
+   "label": "피 의 자",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "불송치 결정일{{불송치_결정일}} (통지받은 날: {{불송치_통지일}})",
+   "label": "불송치 결정일",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인(고소인)의 대리인은 위 사건에 관하여 {{경찰서}} 사법경찰관이 한 불송치 결정에 대하여 형사소송법 제245조의7 제1항에 따라 다음과 같이 이의를 신청합니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "ad",
+   "ppr": "<w:pPr><w:pStyle w:val=\"ad\"/></w:pPr>",
+   "rpr": "",
+   "text": "– 다   음 –",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL3",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL3\"/></w:pPr>",
+   "rpr": "",
+   "text": "신 청 취 지",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "위 사건에 관한 사법경찰관의 불송치 결정에 이의가 있으므로, 사건을 검사에게 송치하여 주시기 바랍니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL3",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL3\"/></w:pPr>",
+   "rpr": "",
+   "text": "신 청 이 유",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "불송치 결정의 요지",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{경찰서}} 사법경찰관은 {{불송치_결정일}} 피의자에 대하여 {{불송치_주문}}({{불송치_이유_요지}})을 이유로 불송치 결정을 하였습니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "범죄사실의 요지",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{범죄사실}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "불송치 결정의 부당성",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL\"/></w:pPr>",
+   "rpr": "",
+   "text": "사실인정의 잘못",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{사실오인_반박}} (증 제○호증).",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL\"/></w:pPr>",
+   "rpr": "",
+   "text": "법리의 오해",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{법리오해_반박}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL\"/></w:pPr>",
+   "rpr": "",
+   "text": "수사의 미진",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "사법경찰관은 {{미진한_수사}}에 대한 조사를 하지 아니한 채 결정을 하였습니다. 아래 사항에 대한 보완수사가 필요합니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. {{보완수사_요청1}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "2. {{보완수사_요청2}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "결어",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "이상과 같이 이 사건 불송치 결정은 부당하므로, 사건을 검사에게 송치하여 피의자에 대한 수사가 계속될 수 있도록 하여 주시기 바랍니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TLa",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TLa\"/></w:pPr>",
+   "rpr": "",
+   "text": "첨 부 서 류",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 수사결과 통지서(불송치 결정서) 사본1통",
+   "label": "1. 수사결과 통지서(불송치 결정서) 사본",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 추가 증거자료각 1통",
+   "label": "1. 추가 증거자료",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 대리인선임신고서1통",
+   "label": "1. 대리인선임신고서",
+   "lead_tab": false
+  },
+  {
+   "style": "TL8",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL8\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{작성일자}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL9",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL9\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인(고소인)의 대리인",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL9",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL9\"/></w:pPr>",
+   "rpr": "<w:rPr><w:b/></w:rPr>",
+   "text": "법무법인(유한) 에스제이파트너스",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL9",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL9\"/></w:pPr>",
+   "rpr": "",
+   "text": "담당변호사  {{담당변호사}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL6",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL6\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{경찰서}}장  귀하",
+   "label": null,
+   "lead_tab": false
+  }
+ ],
+ "skeleton": [
+  "불송치 결정 이의신청서",
+  "사    건  {{경찰서}} {{사건번호}} {{죄명}}",
+  "신청인(고소인)  {{고소인_성명}} ({{고소인_생년월일}}생)\n주소: {{고소인_주소}}\n연락처: {{고소인_연락처}}",
+  "신청인(고소인)의 대리인 법무법인(유한) 에스제이파트너스",
+  "서울 중구 한강대로 416, 21층(남대문로5가, 서울스퀘어)",
+  "담당변호사 [담당변호사]",
+  "(전화: 02-598-1645, 팩스: 02-586-7717, 이메일: [담당변호사 이메일])",
+  "피 의 자  {{피의자_성명}}",
+  "불송치 결정일  {{불송치_결정일}} (통지받은 날: {{불송치_통지일}})",
+  "신청인(고소인)의 대리인은 위 사건에 관하여 {{경찰서}} 사법경찰관이 한 불송치 결정에 대하여 형사소송법 제245조의7 제1항에 따라 다음과 같이 이의를 신청합니다.",
+  "– 다   음 –",
+  "신 청 취 지",
+  "위 사건에 관한 사법경찰관의 불송치 결정에 이의가 있으므로, 사건을 검사에게 송치하여 주시기 바랍니다.",
+  "신 청 이 유",
+  "1. 불송치 결정의 요지",
+  "{{경찰서}} 사법경찰관은 {{불송치_결정일}} 피의자에 대하여 {{불송치_주문}}({{불송치_이유_요지}})을 이유로 불송치 결정을 하였습니다.",
+  "【작성요령】 수사결과 통지서만 받았다면 불송치 결정서(이유)를 정보공개청구 등으로 먼저 확보하여 결정 이유를 문단별로 분석합니다. 이의신청은 불송치 결정을 한 사법경찰관 소속 관서의 장에게 하며, 통지를 받은 날부터 3개월 이내에 하여야 합니다(형사소송법 제245조의7 제3항, 2026. 10. 2. 시행. 시행 이후 통지된 결정부터 적용되고 정당한 사유가 있으면 연장될 수 있음). 고발인은 같은 조 제2항이 정한 범죄에 한하여 이의신청을 할 수 있습니다.",
+  "2. 범죄사실의 요지",
+  "{{범죄사실}}",
+  "3. 불송치 결정의 부당성",
+  "【작성요령】 결정 이유를 유형별로 반박합니다. 해당하는 항목만 남깁니다.",
+  "가. 사실인정의 잘못",
+  "{{사실오인_반박}} (증 제○호증).",
+  "나. 법리의 오해",
+  "{{법리오해_반박}}",
+  "다. 수사의 미진",
+  "사법경찰관은 {{미진한_수사}}에 대한 조사를 하지 아니한 채 결정을 하였습니다. 아래 사항에 대한 보완수사가 필요합니다.",
+  "1. {{보완수사_요청1}}",
+  "2. {{보완수사_요청2}}",
+  "4. 결어",
+  "이상과 같이 이 사건 불송치 결정은 부당하므로, 사건을 검사에게 송치하여 피의자에 대한 수사가 계속될 수 있도록 하여 주시기 바랍니다.",
+  "첨 부 서 류",
+  "1. 수사결과 통지서(불송치 결정서) 사본  1통",
+  "1. 추가 증거자료  각 1통",
+  "1. 대리인선임신고서  1통",
+  "[작성일]",
+  "신청인(고소인)의 대리인",
+  "법무법인(유한) 에스제이파트너스",
+  "담당변호사  [담당변호사] [담당변호사 서명]",
+  "{{경찰서}}장  귀하"
+ ]
+}

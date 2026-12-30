@@ -1,0 +1,161 @@
+{
+ "source": "C03-1_엄벌탄원서_당사자용.docx",
+ "protos": [
+  {
+   "style": "TL7",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL7\"/></w:pPr>",
+   "rpr": "",
+   "text": "엄 벌 탄 원 서",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "사    건{{사건번호}} {{죄명}}",
+   "label": "사    건",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "피의자(피고인){{가해자_성명}}",
+   "label": "피의자(피고인)",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "탄원인(피해자){{탄원인_성명}} ({{탄원인_생년월일}}생)주소: {{탄원인_주소}}연락처: {{탄원인_연락처}}",
+   "label": "탄원인(피해자)",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "탄원인은 위 사건의 피해자로서, 아래와 같은 사정을 살피시어 {{가해자_성명}}을 엄중히 처벌하여 주실 것을 탄원합니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "ad",
+   "ppr": "<w:pPr><w:pStyle w:val=\"ad\"/></w:pPr>",
+   "rpr": "",
+   "text": "– 다   음 –",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "피해 사실",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{피해사실}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "사건 이후 겪고 있는 고통",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{사건이후_피해}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "가해자의 태도",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{가해자_태도}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "탄원 취지",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "탄원인은 가해자로부터 진정한 사과도, 피해 회복도 받지 못하였습니다. 가해자가 자신의 행위에 상응하는 책임을 지도록 엄중히 처벌하여 주시기를 간곡히 탄원합니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL8",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL8\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{작성일자}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL9",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL9\"/></w:pPr>",
+   "rpr": "",
+   "text": "탄원인  {{탄원인_성명}}  (서명 또는 날인)",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL6",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL6\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{제출기관}}  귀중",
+   "label": null,
+   "lead_tab": false
+  }
+ ],
+ "skeleton": [
+  "엄 벌 탄 원 서",
+  "사    건  {{사건번호}} {{죄명}}",
+  "피의자(피고인)  {{가해자_성명}}",
+  "탄원인(피해자)  {{탄원인_성명}} ({{탄원인_생년월일}}생)\n주소: {{탄원인_주소}}\n연락처: {{탄원인_연락처}}",
+  "탄원인은 위 사건의 피해자로서, 아래와 같은 사정을 살피시어 {{가해자_성명}}을 엄중히 처벌하여 주실 것을 탄원합니다.",
+  "– 다   음 –",
+  "1. 피해 사실",
+  "{{피해사실}}",
+  "【작성요령】 탄원서는 피해자의 목소리로 씁니다. 법리 주장보다 ① 피해 사실 ② 사건 이후의 고통(신체·정신·경제·일상의 변화) ③ 가해자의 태도(사과·피해 회복 여부, 2차 가해) ④ 엄벌을 바라는 이유를 구체적인 사실로 적습니다. 과장하거나 확인되지 않은 사실, 가해자에 대한 인신공격은 넣지 않습니다. 분량은 1~2쪽.",
+  "2. 사건 이후 겪고 있는 고통",
+  "{{사건이후_피해}}",
+  "3. 가해자의 태도",
+  "{{가해자_태도}}",
+  "4. 탄원 취지",
+  "탄원인은 가해자로부터 진정한 사과도, 피해 회복도 받지 못하였습니다. 가해자가 자신의 행위에 상응하는 책임을 지도록 엄중히 처벌하여 주시기를 간곡히 탄원합니다.",
+  "[작성일]",
+  "탄원인  {{탄원인_성명}}  (서명 또는 날인)",
+  "{{제출기관}}  귀중"
+ ]
+}

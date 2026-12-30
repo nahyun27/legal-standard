@@ -19,7 +19,7 @@ from app.core.catalog import get_product
 from app.core.config import settings
 from app.core.database import get_db
 from app.core import storage
-from app.drafting import docx, fill, leaks, llm, prompt, service
+from app.drafting import docx, fill, formdoc, leaks, llm, prompt, service
 from app.drafting.templates import template_for
 from app.models.audit import AuditLog
 from app.models.case import CaseFile, CaseStatus
@@ -127,8 +127,9 @@ def _docx_name(c, tpl, version: int) -> str:
     return f"{c.case_no}_{tpl.title}_v{version}.docx"
 
 
-def _docx(db: Session, c, d: DocumentDraft, tpl) -> bytes:
-    """표시를 지금 값으로 채우고, 담당 변호사 서명 이미지가 있으면 서명란에 넣는다."""
+def _docx(db: Session, c, d: DocumentDraft, tpl, marks: bool = False) -> bytes:
+    """표시를 지금 값으로 채우고, 담당 변호사 서명 이미지가 있으면 서명란에 넣는다. 변호사 기본양식 모양(app/drafting/forms/).
+    marks: 화면 미리보기용 — 비어 있는 곳을 빈칸 대신 〔1〕〔2〕 번호로(관리자 화면 '비어 있는 곳' 번호와 같다)."""
     lawyer = fill.lawyer_of(db, c)
     sign = None
     if lawyer and lawyer.signature_file:
@@ -136,7 +137,19 @@ def _docx(db: Session, c, d: DocumentDraft, tpl) -> bytes:
             sign = storage.open_path(lawyer.signature_file).read_bytes()
         except HTTPException:
             sign = None  # 파일이 사라졌으면 '(인)'으로
-    return docx.build(_final_text(c, d, lawyer), [s.title for s in tpl.sections], sign)
+    if marks:
+        found = [b["mark"] for b in fill.blanks(fill.fill(d.content, c, lawyer), c, lawyer)]
+
+        def prep(t: str) -> str:
+            t = fill.fill(t, c, lawyer)
+            for i, m in enumerate(found, 1):
+                t = t.replace(m, f"〔{i}〕")
+            return fill.blank_out(t)
+    else:
+        def prep(t: str) -> str:
+            return fill.blank_out(fill.fill(t, c, lawyer))
+    return docx.build(prep(d.content), [s.title for s in tpl.sections], sign,
+                      form=formdoc.form_name(c.service_slug, c.track), fill_text=prep)
 
 
 def _final_text(c, d: DocumentDraft, lawyer) -> str:
@@ -185,14 +198,17 @@ def refresh_adopted(db: Session, c, staff: User, request: Request) -> CaseFile |
 
 
 @router.get("/cases/{case_id}/drafts/{version}/docx")
-def download_docx(case_id: int, version: int, request: Request, staff: User = Depends(get_staff_user), db: Session = Depends(get_db)) -> Response:
-    """초안을 Word 파일로 받기 — 한글·워드에서 직접 고친 뒤 '서면 올리기'로 올릴 수 있다."""
+def download_docx(case_id: int, version: int, request: Request, marks: bool = False, staff: User = Depends(get_staff_user),
+                  db: Session = Depends(get_db)) -> Response:
+    """초안을 Word 파일로 받기 — 한글·워드에서 직접 고친 뒤 '서면 올리기'로 올릴 수 있다.
+    marks=1 은 화면 미리보기(같은 파일을 그려 보여 준다, 빈칸에 번호) — 내보내기 기록은 남기지 않는다."""
     c = staff_case(db, case_id)
     d = _ready(db, c.id, version)
     tpl = template_for(c.service_slug)
-    data = _docx(db, c, d, tpl)
-    record(db, "draft.export", actor_id=staff.id, target_type="case", target_id=c.id, detail={"version": version, "format": "docx"}, request=request)
-    db.commit()
+    data = _docx(db, c, d, tpl, marks)
+    if not marks:
+        record(db, "draft.export", actor_id=staff.id, target_type="case", target_id=c.id, detail={"version": version, "format": "docx"}, request=request)
+        db.commit()
     name = _docx_name(c, tpl, version)
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     headers={"Content-Disposition": f"attachment; filename=\"draft_v{version}.docx\"; filename*=UTF-8''{quote(name)}",

@@ -235,7 +235,9 @@ def test_docx_download_and_adopt_as_document(client, db, fake_llm):
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
     assert "filename*=UTF-8''" in r.headers["content-disposition"]
     xml = zipfile.ZipFile(io.BytesIO(r.content)).read("word/document.xml").decode()
-    assert '<w:jc w:val="center"/>' in xml and "5,000,000원" in xml
+    # 변호사 기본양식(지급명령신청서 변호사용) 모양 — 표제·큰 제목·법원 문단 스타일, 쪽 번호 바닥글
+    assert '<w:pStyle w:val="TL7"/>' in xml and '<w:pStyle w:val="TL3"/>' in xml and '<w:pStyle w:val="TL6"/>' in xml and "5,000,000원" in xml
+    assert "지 급 명 령 신 청 서" in xml and "word/footer1.xml" in zipfile.ZipFile(io.BytesIO(r.content)).namelist()
     assert "채무자는 채권자에게 5,000,000원을 지급하라." in extract_text("a.docx", r.content)  # 최종본 학습이 다시 읽을 수 있다
 
     r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={})

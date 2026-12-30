@@ -1,0 +1,362 @@
+{
+ "source": "M03-1_임차권등기명령신청서_변호사용.docx",
+ "protos": [
+  {
+   "style": "TL7",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL7\"/></w:pPr>",
+   "rpr": "",
+   "text": "주택임차권등기명령신청서",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "신 청 인(임차인){{신청인_성명}} ({{신청인_주민등록번호}})",
+   "label": "신 청 인(임차인)",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{신청인_주소}}",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "(전화: {{신청인_연락처}})",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "위 신청인의 대리인 법무법인(유한) 에스제이파트너스",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "서울 중구 한강대로 416, 21층(남대문로5가, 서울스퀘어)",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "담당변호사 {{담당변호사}}",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "(전화: 02-598-1645, 팩스: 02-586-7717, 이메일: {{담당변호사_이메일}})",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "피신청인(임대인){{피신청인_성명}} ({{피신청인_주민등록번호}})",
+   "label": "피신청인(임대인)",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{피신청인_주소}}",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "(전화: {{피신청인_연락처}})",
+   "label": null,
+   "lead_tab": true
+  },
+  {
+   "style": "TL3",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL3\"/></w:pPr>",
+   "rpr": "",
+   "text": "신  청  취  지",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "별지 목록 기재 건물에 관하여 아래와 같은 주택임차권등기를 명한다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "라는 결정을 구합니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL3",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL3\"/></w:pPr>",
+   "rpr": "",
+   "text": "신  청  이  유",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "임대차계약의 체결",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인은 {{임대차계약일}} 피신청인과 별지 목록 기재 건물(이하 ‘이 사건 주택’)에 관하여 임대차보증금 {{보증금}}원, 임대차기간 {{임대차기간}}으로 정한 임대차계약을 체결하고, 보증금 전액을 지급하였습니다(소갑 제1호증 임대차계약서).",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "대항력 및 우선변제권의 취득",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인은 {{점유개시일}} 이 사건 주택을 인도받아 거주하면서 {{전입신고일}} 전입신고를 마치고 {{확정일자}} 임대차계약서에 확정일자를 받았습니다(소갑 제2호증 주민등록표 초본).",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "임대차의 종료 및 보증금 미반환",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "위 임대차는 {{임대차_종료일}} {{임대차_종료사유}}로 종료되었습니다(소갑 제3호증). 그러나 피신청인은 현재까지 보증금 {{미반환_보증금}}원을 반환하지 않고 있습니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "결론",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "이에 신청인은 주택임대차보호법 제3조의3에 따라 임차권등기명령을 신청합니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TLa",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TLa\"/></w:pPr>",
+   "rpr": "",
+   "text": "소 명 방 법",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 소갑 제1호증임대차계약서 사본",
+   "label": "1. 소갑 제1호증",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 소갑 제2호증주민등록표 초본",
+   "label": "1. 소갑 제2호증",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 소갑 제3호증임대차 종료 통지서(내용증명·문자메시지)",
+   "label": "1. 소갑 제3호증",
+   "lead_tab": false
+  },
+  {
+   "style": "TLa",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TLa\"/></w:pPr>",
+   "rpr": "",
+   "text": "첨 부 서 류",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 위 소명방법각 1통",
+   "label": "1. 위 소명방법",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 부동산등기사항증명서1통",
+   "label": "1. 부동산등기사항증명서",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 송달료 납부서 및 등기신청수수료·등록면허세 납부 확인서각 1통",
+   "label": "1. 송달료 납부서 및 등기신청수수료·등록면허세 납부 확인서",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 위임장 및 담당변호사 지정서각 1통",
+   "label": "1. 위임장 및 담당변호사 지정서",
+   "lead_tab": false
+  },
+  {
+   "style": "TL8",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL8\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{작성일자}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL9",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL9\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인의 대리인",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL9",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL9\"/></w:pPr>",
+   "rpr": "<w:rPr><w:b/></w:rPr>",
+   "text": "법무법인(유한) 에스제이파트너스",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL9",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL9\"/></w:pPr>",
+   "rpr": "",
+   "text": "담당변호사  {{담당변호사}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL6",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL6\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{관할법원}} 귀중",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/><w:jc w:val=\"center\"/></w:pPr>",
+   "rpr": "<w:rPr><w:b/><w:sz w:val=\"28\"/></w:rPr>",
+   "text": "[별지] 부동산의 표시",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{부동산_표시}}",
+   "label": null,
+   "lead_tab": false
+  }
+ ],
+ "skeleton": [
+  "주택임차권등기명령신청서",
+  "신 청 인(임차인)  {{신청인_성명}} ({{신청인_주민등록번호}})",
+  "{{신청인_주소}}",
+  "(전화: {{신청인_연락처}})",
+  "위 신청인의 대리인 법무법인(유한) 에스제이파트너스",
+  "서울 중구 한강대로 416, 21층(남대문로5가, 서울스퀘어)",
+  "담당변호사 [담당변호사]",
+  "(전화: 02-598-1645, 팩스: 02-586-7717, 이메일: [담당변호사 이메일])",
+  "피신청인(임대인)  {{피신청인_성명}} ({{피신청인_주민등록번호}})",
+  "{{피신청인_주소}}",
+  "(전화: {{피신청인_연락처}})",
+  "【작성요령】 상가건물은 표제를 \"상가건물임차권등기명령신청서\"로, 근거 조문을 상가건물 임대차보호법 제6조로 바꿉니다. 관할은 임차주택 소재지 지방법원·지원·시군법원입니다.",
+  "신  청  취  지",
+  "별지 목록 기재 건물에 관하여 아래와 같은 주택임차권등기를 명한다.",
+  "라는 결정을 구합니다.",
+  "[표]\n구분 | 내용\n임대차계약일자 | {{임대차계약일}}\n임차보증금액 | 금 {{보증금}}원 (차임: {{차임}})\n주민등록일자(전입신고일) | {{전입신고일}}\n점유개시일자 | {{점유개시일}}\n확정일자 | {{확정일자}}\n[표 끝]",
+  "신  청  이  유",
+  "1. 임대차계약의 체결",
+  "신청인은 {{임대차계약일}} 피신청인과 별지 목록 기재 건물(이하 ‘이 사건 주택’)에 관하여 임대차보증금 {{보증금}}원, 임대차기간 {{임대차기간}}으로 정한 임대차계약을 체결하고, 보증금 전액을 지급하였습니다(소갑 제1호증 임대차계약서).",
+  "2. 대항력 및 우선변제권의 취득",
+  "신청인은 {{점유개시일}} 이 사건 주택을 인도받아 거주하면서 {{전입신고일}} 전입신고를 마치고 {{확정일자}} 임대차계약서에 확정일자를 받았습니다(소갑 제2호증 주민등록표 초본).",
+  "3. 임대차의 종료 및 보증금 미반환",
+  "【작성요령】 종료 사유를 특정합니다. ① 기간만료: 만료 6개월 전~2개월 전 사이에 갱신거절 통지를 하였는지 ② 묵시적 갱신 후 해지: 해지 통지가 임대인에게 도달한 날부터 3개월 경과 ③ 합의해지. 통지 사실은 내용증명·문자메시지 등으로 소명합니다.",
+  "위 임대차는 {{임대차_종료일}} {{임대차_종료사유}}로 종료되었습니다(소갑 제3호증). 그러나 피신청인은 현재까지 보증금 {{미반환_보증금}}원을 반환하지 않고 있습니다.",
+  "4. 결론",
+  "이에 신청인은 주택임대차보호법 제3조의3에 따라 임차권등기명령을 신청합니다.",
+  "소 명 방 법",
+  "1. 소갑 제1호증  임대차계약서 사본",
+  "1. 소갑 제2호증  주민등록표 초본",
+  "1. 소갑 제3호증  임대차 종료 통지서(내용증명·문자메시지)",
+  "첨 부 서 류",
+  "1. 위 소명방법  각 1통",
+  "1. 부동산등기사항증명서  1통",
+  "1. 송달료 납부서 및 등기신청수수료·등록면허세 납부 확인서  각 1통",
+  "1. 위임장 및 담당변호사 지정서  각 1통",
+  "[작성일]",
+  "신청인의 대리인",
+  "법무법인(유한) 에스제이파트너스",
+  "담당변호사  [담당변호사] [담당변호사 서명]",
+  "{{관할법원}} 귀중",
+  "[별지] 부동산의 표시",
+  "{{부동산_표시}}",
+  "【작성요령】 등기사항증명서 표제부 기재대로 적습니다(소재지번, 건물내역, 전유부분의 건물의 표시). 건물의 일부를 임차한 경우 임차 부분을 표시한 도면을 붙입니다."
+ ]
+}

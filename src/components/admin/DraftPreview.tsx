@@ -1,13 +1,14 @@
 'use client';
 
-/** 초안 미리보기 — A4 서면 모양으로 보여 주고, Word 받기·인쇄(PDF 저장)·서면 확정을 한 곳에서.
- * 줄 나누기 규칙은 backend/app/drafting/docx.py 와 같다(제목·소제목·'귀중' 줄은 가운데 굵게). 바꾸면 둘 다 바꿀 것.
- * [담당변호사 서명] 자리에는 담당 변호사가 등록한 서명 이미지를, 없으면 '(인)'을 그린다(Word 도 같다).
- * 아직 값이 없는 자리(blanks — 백엔드 fill.blanks)는 화면에선 번호 붙은 빈칸 + 위쪽 설명, 인쇄·Word 에선 그냥 빈칸. */
+/** 초안 미리보기 — 실제로 나갈 Word 서면(변호사 기본양식 모양: 머리글·로고·쪽 번호·표 포함)을 그대로 그려 보여 주고,
+ * Word 받기·인쇄(PDF 저장)·서면 확정을 한 곳에서. 그림은 docx-preview 가 백엔드가 만든 .docx(?marks=1)를 그린다.
+ * [담당변호사 서명] 자리에는 담당 변호사가 등록한 서명 이미지를, 없으면 '(인)'(Word 와 같은 파일이라 같다).
+ * 아직 값이 없는 자리(blanks — 백엔드 fill.blanks)는 화면에선 번호 붙은 빈칸(〔1〕) + 위쪽 설명, 인쇄·Word 에선 그냥 빈칸.
+ * 파일을 못 받으면 글만으로 A4 모양을 그린다(layout — 줄 규칙은 backend/app/drafting/docx.py 의 일반 서면과 같다). */
 
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, CircleDashed, Download, Printer, Upload, X } from 'lucide-react';
-import { API_BASE } from '@/lib/api';
+import { API_BASE, apiBlob } from '@/lib/api';
 import ReviewChecklist from '@/components/admin/ReviewChecklist';
 
 const HEADINGS = new Set([
@@ -43,8 +44,6 @@ export const DRAFT_PREVIEW_EVENT = 'open-draft-preview';
 /** 아직 채워지지 않은 자리 — mark 는 본문에 있는 표시 글자 그대로 */
 export interface Blank { mark: string; label: string; why: string; auto: boolean }
 
-// 인쇄할 때 빈칸(Word 와 같은 전각 공백 6칸)
-const BLANK = '\u3000'.repeat(6);
 const reEsc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** 본문을 글·서명 자리·빈칸 조각으로 나눈다 */
@@ -107,15 +106,58 @@ function BlankFill({ onSave }: { onSave: (value: string) => Promise<void> }) {
 
 export const docxUrl = (caseId: number, version: number) => `${API_BASE}/api/v1/admin/cases/${caseId}/drafts/${version}/docx`;
 
-const PRINT_CSS = `@page{size:A4;margin:45mm 20mm 30mm}body{margin:0;font-family:Batang,'바탕','AppleMyungjo','Nanum Myeongjo',serif;font-size:12pt;line-height:1.6;color:#000}
-p{margin:0;white-space:pre-wrap;text-align:justify;word-break:keep-all;overflow-wrap:anywhere}.title{text-align:center;font-weight:700;font-size:18pt;letter-spacing:.3em;margin-bottom:18pt}
-.heading{text-align:center;font-weight:700;font-size:13pt;letter-spacing:.15em;margin:12pt 0 6pt}.court{text-align:center;font-weight:700;font-size:14pt;margin-top:12pt}img.sign{height:1.4cm;max-width:5cm;vertical-align:middle;object-fit:contain}`;
+const PRINT_CSS = `@page{size:A4;margin:0}body{margin:0;background:#fff}.docx-wrapper{background:#fff!important;padding:0!important}
+section.docx{box-shadow:none!important;margin:0!important;break-after:page}.blank-slot sup{display:none}`;
 
-function paperHtml(rows: { kind: Kind; text: string }[], signSrc: string | null, blanks: Blank[]) {
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const sign = signSrc ? `<img class="sign" src="${esc(signSrc)}" alt="서명">` : '(인)';
-  const line = (t: string) => pieces(t, blanks).map((p) => ('t' in p ? esc(p.t) : 'sign' in p ? sign : BLANK)).join('');
-  return rows.map((r) => (r.kind === 'blank' ? '<p>&nbsp;</p>' : `<p class="${r.kind}">${line(r.text)}</p>`)).join('');
+const BLANK_MARK = /〔(\d+)〕/g;
+
+/** docx-preview 로 그린 글에서 〔n〕 → 번호 붙은 빈칸(화면에서만, 인쇄에선 빈칸) */
+function markBlanks(root: HTMLElement, blanks: Blank[]) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (BLANK_MARK.test((n as Text).data)) hits.push(n as Text);
+  for (const t of hits) {
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    t.data.replace(BLANK_MARK, (m, num: string, at: number) => {
+      if (at > last) frag.append(t.data.slice(last, at));
+      const b = blanks[Number(num) - 1];
+      const span = document.createElement('span');
+      span.className = `blank-slot${b?.auto ? ' is-auto' : ''}`;
+      if (b) span.title = `${b.label} — ${b.why}`;
+      span.innerHTML = `<sup>${num}</sup>`;
+      frag.append(span);
+      last = at + m.length;
+      return m;
+    });
+    if (last < t.data.length) frag.append(t.data.slice(last));
+    t.replaceWith(frag);
+  }
+}
+
+async function renderDocx(blob: Blob, body: HTMLElement, styles: HTMLElement) {
+  const { renderAsync } = await import('docx-preview');
+  await renderAsync(blob, body, styles, { inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, renderHeaders: true, renderFooters: true, experimental: true });
+}
+
+/** 실제 Word 서면 그림. 다 그리면 onReady(그 전까지는 글 모양을 보여 준다), 못 그리면 onFail */
+function DocxPaper({ blob, blanks, onReady, onFail }: { blob: Blob; blanks: Blank[]; onReady: () => void; onFail: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const latest = useRef({ blanks, onReady, onFail });
+  latest.current = { blanks, onReady, onFail };
+  // 그리기는 파일이 바뀔 때만 — 부모가 다시 그려질 때마다(blanks 배열이 새로 와도) 지우고 다시 그리지 않게
+  useEffect(() => {
+    const host = ref.current;
+    if (!host) return;
+    let off = false;
+    const el = document.createElement('div');
+    host.replaceChildren(el);
+    renderDocx(blob, el, el)
+      .then(() => { if (off) return; markBlanks(el, latest.current.blanks); latest.current.onReady(); })
+      .catch(() => { if (!off) latest.current.onFail(); });
+    return () => { off = true; };
+  }, [blob]);
+  return <div ref={ref} className="dp-docx" />;
 }
 
 export default function DraftPreview({ caseId, version, title, content, sections, leaks, blanks, canAdopt, adoptedFileId, signatureUrl, isLawyer, checklist, retainerOk, inReview, onAdopt, onApprove, onUploadEdited, onSubmitReview, onClose }: {
@@ -142,6 +184,15 @@ export default function DraftPreview({ caseId, version, title, content, sections
   const allChecked = checklist.every((i) => checked.includes(i));
   const sign = signSrc ? <img className="dp-sign" src={signSrc} alt="담당 변호사 서명" /> : '(인)';
   const [err, setErr] = useState<string | null>(null);
+  // 실제 Word 서면(빈칸 번호 표시) — 본문이 바뀌면(빈칸 채우기 등) 다시 받는다
+  const [doc, setDoc] = useState<Blob | null>(null);
+  const [docReady, setDocReady] = useState(false);
+  useEffect(() => {
+    let off = false;
+    setDoc(null); setDocReady(false);
+    apiBlob(`/admin/cases/${caseId}/drafts/${version}/docx?marks=1`).then((b) => { if (!off) setDoc(b); }).catch(() => { /* 글 모양 그대로 */ });
+    return () => { off = true; };
+  }, [caseId, version, content]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -154,10 +205,13 @@ export default function DraftPreview({ caseId, version, title, content, sections
   function print() {
     const w = window.open('', '_blank', 'width=900,height=1100');
     if (!w) { setErr('새 창이 막혔습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
-    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${title} v${version}</title><style>${PRINT_CSS}</style></head><body>${paperHtml(rows, signSrc ? new URL(signSrc, location.href).href : null, blanks)}</body></html>`);
+    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${title} v${version}</title><style>${PRINT_CSS}</style></head><body></body></html>`);
     w.document.close();
-    w.focus();
-    setTimeout(() => w.print(), signSrc ? 700 : 300);  // 서명 그림을 불러올 시간
+    // 인쇄는 빈칸 번호 없는 파일(Word 로 받는 것과 같은 것)로
+    apiBlob(`/admin/cases/${caseId}/drafts/${version}/docx`)
+      .then((b) => renderDocx(b, w.document.body, w.document.head))
+      .then(() => { w.focus(); setTimeout(() => w.print(), 500); })
+      .catch((e) => { w.close(); setErr((e as Error).message || '인쇄할 서면을 만들지 못했습니다.'); });
   }
 
   async function wrap(fn: () => Promise<void>) {
@@ -178,9 +232,14 @@ export default function DraftPreview({ caseId, version, title, content, sections
         </header>
         <div className="dp-scroll">
           {blanks.length > 0 && <div className="dp-blanks"><BlankList blanks={blanks} /></div>}
-          <article className="dp-paper">
-            {rows.map((r, i) => (r.kind === 'blank' ? <p key={i} className="blank" aria-hidden>&nbsp;</p> : <p key={i} className={r.kind}><Rich text={r.text} blanks={blanks} sign={sign} /></p>))}
-          </article>
+          {/* Word 서면 그림이 준비되기 전(또는 못 그리면)에는 글 모양으로 */}
+          {doc && <div hidden={!docReady}><DocxPaper blob={doc} blanks={blanks} onReady={() => setDocReady(true)} onFail={() => setDoc(null)} /></div>}
+          {!docReady && (
+            <article className="dp-paper">
+              {doc && <p className="sub dp-loading">Word 서면 모양으로 그리는 중…</p>}
+              {rows.map((r, i) => (r.kind === 'blank' ? <p key={i} className="blank" aria-hidden>&nbsp;</p> : <p key={i} className={r.kind}><Rich text={r.text} blanks={blanks} sign={sign} /></p>))}
+            </article>
+          )}
         </div>
         <footer className="dp-foot">
           {err && <p className="form-error" role="alert" style={{ margin: 0 }}>{err}</p>}

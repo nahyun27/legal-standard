@@ -1,0 +1,198 @@
+{
+ "source": "C04-1_배상명령신청서_당사자용.docx",
+ "protos": [
+  {
+   "style": "TL7",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL7\"/></w:pPr>",
+   "rpr": "",
+   "text": "배 상 명 령 신 청 서",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "사    건{{형사사건번호}} {{죄명}}",
+   "label": "사    건",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인(피해자){{신청인_성명}} ({{신청인_생년월일}}생)주소: {{신청인_주소}}연락처: {{신청인_연락처}}",
+   "label": "신청인(피해자)",
+   "lead_tab": false
+  },
+  {
+   "style": "TL4",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL4\"/></w:pPr>",
+   "rpr": "",
+   "text": "피신청인(피고인){{피고인_성명}}주소: {{피고인_주소}}",
+   "label": "피신청인(피고인)",
+   "lead_tab": false
+  },
+  {
+   "style": "TL3",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL3\"/></w:pPr>",
+   "rpr": "",
+   "text": "신 청 취 지",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL2",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL2\"/></w:pPr>",
+   "rpr": "",
+   "text": "피신청인은 신청인에게 금 {{배상청구액}}원을 지급하라.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL2",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL2\"/></w:pPr>",
+   "rpr": "",
+   "text": "위 명령은 가집행할 수 있다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "라는 배상명령을 구합니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL3",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL3\"/></w:pPr>",
+   "rpr": "",
+   "text": "신 청 원 인",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "피신청인의 범죄사실",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "피신청인은 {{공소사실_요지}}의 범죄사실로 기소되어 현재 귀원에서 재판을 받고 있습니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인의 피해",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인은 위 범죄행위로 인하여 아래와 같은 피해를 입었습니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL1",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL1\"/></w:pPr>",
+   "rpr": "",
+   "text": "결론",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "따라서 신청인은 소송촉진 등에 관한 특례법 제25조, 제26조에 따라 위 신청취지와 같은 배상명령을 신청합니다.",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TLa",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TLa\"/></w:pPr>",
+   "rpr": "",
+   "text": "첨 부 서 류",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 피해 입증자료(이체내역, 진단서, 치료비 영수증 등)각 1통",
+   "label": "1. 피해 입증자료(이체내역, 진단서, 치료비 영수증 등)",
+   "lead_tab": false
+  },
+  {
+   "style": "TL5",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL5\"/></w:pPr>",
+   "rpr": "",
+   "text": "1. 신청서 부본{{피고인_수}}통",
+   "label": "1. 신청서 부본",
+   "lead_tab": false
+  },
+  {
+   "style": "TL8",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL8\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{작성일자}}",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL9",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL9\"/></w:pPr>",
+   "rpr": "",
+   "text": "신청인  {{신청인_성명}}  (서명 또는 날인)",
+   "label": null,
+   "lead_tab": false
+  },
+  {
+   "style": "TL6",
+   "ppr": "<w:pPr><w:pStyle w:val=\"TL6\"/></w:pPr>",
+   "rpr": "",
+   "text": "{{형사재판_법원}} {{재판부}}  귀중",
+   "label": null,
+   "lead_tab": false
+  }
+ ],
+ "skeleton": [
+  "배 상 명 령 신 청 서",
+  "사    건  {{형사사건번호}} {{죄명}}",
+  "신청인(피해자)  {{신청인_성명}} ({{신청인_생년월일}}생)\n주소: {{신청인_주소}}\n연락처: {{신청인_연락처}}",
+  "피신청인(피고인)  {{피고인_성명}}\n주소: {{피고인_주소}}",
+  "신 청 취 지",
+  "피신청인은 신청인에게 금 {{배상청구액}}원을 지급하라.",
+  "위 명령은 가집행할 수 있다.",
+  "라는 배상명령을 구합니다.",
+  "신 청 원 인",
+  "1. 피신청인의 범죄사실",
+  "피신청인은 {{공소사실_요지}}의 범죄사실로 기소되어 현재 귀원에서 재판을 받고 있습니다.",
+  "2. 신청인의 피해",
+  "신청인은 위 범죄행위로 인하여 아래와 같은 피해를 입었습니다.",
+  "[표]\n손해 항목 | 금액(원) | 증거\n직접적인 물적 피해(편취금 등) | {{물적피해액}} | {{증거1_명칭}}\n치료비 | {{치료비}} | {{증거2_명칭}}\n위자료 | {{위자료}} | \n합계 | {{배상청구액}} | \n[표 끝]",
+  "3. 결론",
+  "따라서 신청인은 소송촉진 등에 관한 특례법 제25조, 제26조에 따라 위 신청취지와 같은 배상명령을 신청합니다.",
+  "【작성요령】 ① 대상 범죄를 먼저 확인합니다(소송촉진 등에 관한 특례법 제25조 제1항: 상해·폭행치상·과실치사상, 절도·강도, 사기·공갈, 횡령·배임, 손괴, 일부 성폭력범죄 등. 명예훼손·모욕은 원칙적으로 대상이 아님). ② 제1심 또는 제2심 공판의 변론종결 시까지 신청합니다(제26조). ③ 피해 금액이 특정되지 않거나 배상책임의 유무·범위가 명백하지 않으면 각하될 수 있으므로 금액 산정 근거를 증거로 뒷받침합니다. ④ 이미 같은 피해에 관하여 민사소송이 계속 중이면 신청할 수 없습니다.",
+  "첨 부 서 류",
+  "1. 피해 입증자료(이체내역, 진단서, 치료비 영수증 등)  각 1통",
+  "1. 신청서 부본  {{피고인_수}}통",
+  "[작성일]",
+  "신청인  {{신청인_성명}}  (서명 또는 날인)",
+  "{{형사재판_법원}} {{재판부}}  귀중"
+ ]
+}

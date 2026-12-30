@@ -969,6 +969,10 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .dp-close { width: 34px; height: 34px; border: 0; background: none; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--gray-500); }
 .dp-close:hover { background: var(--gray-100); color: var(--ink); }
 .dp-scroll { flex: 1; overflow: auto; padding: 28px 20px; overscroll-behavior: contain; }
+/* 실제 Word 서면 그림(docx-preview) — 쪽마다 A4 종이 */
+.dp-docx .docx-wrapper { background: transparent; padding: 0; gap: 20px; display: flex; flex-direction: column; align-items: center; }
+.dp-docx section.docx { box-shadow: 0 2px 12px rgba(15, 23, 42, .12); margin: 0 auto 20px; max-width: 100%; }
+.dp-paper .dp-loading { text-align: center; margin: -20px 0 16px; font-size: 13px; color: #64748b; }
 /* A4(210mm) 비율 — 여백 위 45mm·좌우 20mm·아래 30mm 를 화면 폭에 맞춰 줄인다 */
 .dp-paper { width: min(794px, 100%); min-height: 1123px; margin: 0 auto; background: #fff; box-shadow: 0 2px 12px rgba(15, 23, 42, .12);
   padding: 170px 76px 113px; font-family: Batang, '바탕', AppleMyungjo, 'Nanum Myeongjo', serif; font-size: 16px; line-height: 1.6; color: #111; }

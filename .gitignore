@@ -31,3 +31,6 @@ docs/
 
 # 에이전트 작업 공간
 .claude/worktrees/
+
+# 변호사 기본양식에서 본문을 비운 Word 양식(app/drafting/formdoc.py 가 쓴다 — 개인정보 없음)
+!backend/app/drafting/forms/*.docx

@@ -48,6 +48,17 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   return res.json() as Promise<T>;
 }
 
+/** 파일(Blob) 받기 — api() 와 같은 쿠키·재로그인 처리 */
+export async function apiBlob(path: string, retry = true): Promise<Blob> {
+  const res = await fetch(`${V1}${path}`, { credentials: 'include', cache: 'no-store' });
+  if (res.status === 401 && retry) {
+    const r = await fetch(`${V1}/auth/refresh`, { method: 'POST', credentials: 'include' });
+    if (r.ok) return apiBlob(path, false);
+  }
+  if (!res.ok) await fail(res);
+  return res.blob();
+}
+
 export interface User {
   id: number;
   social_provider: 'kakao' | 'naver' | 'dev' | 'password';
