@@ -8,7 +8,7 @@ import { useAuth } from '@/components/AuthProvider';
 import BrandMark from '@/components/BrandMark';
 import { InboxBell, InboxProvider, useInbox } from '@/components/admin/Inbox';
 import { ReasonProvider } from '@/components/admin/ReasonDialog';
-import { api } from '@/lib/api';
+import { api, MFA_EXPIRED_EVENT } from '@/lib/api';
 import { FIRM } from '@/lib/site';
 
 export interface Staff {
@@ -60,6 +60,12 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const load = useCallback(() => {
     api<Staff>('/admin/me').then(setStaff).catch(() => setStaff('denied'));
   }, []);
+
+  // 쓰는 도중 2단계 인증(12시간)이 만료되면 서버가 403 MFA_REQUIRED 를 준다 — 다시 확인해 인증 화면으로
+  useEffect(() => {
+    window.addEventListener(MFA_EXPIRED_EVENT, load);
+    return () => window.removeEventListener(MFA_EXPIRED_EVENT, load);
+  }, [load]);
 
   useEffect(() => {
     if (!ready || leaving.current) return;

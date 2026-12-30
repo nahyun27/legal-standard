@@ -22,8 +22,26 @@ def _dates(text: str) -> set[tuple[int, int, int]]:
     return {(int(y), int(m), int(d)) for y, m, d in _DATE.findall(text)}
 
 
+_UNIT = {"억": 10**8, "천만": 10**7, "백만": 10**6, "십만": 10**5, "만": 10**4, "천": 10**3}
+# '2,000만 원', '3천만원', '1억 5,000만 원', '1.5억' 같은 한글 단위 금액
+_WON = re.compile(r"(?<![\d.,])((?:\d[\d,]*(?:\.\d+)?\s*(?:억|천만|백만|십만|만|천)\s*)+)(\d[\d,]*)?(?=\s*원|\s|$|[^\d가-힣])")
+_WON_PART = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(억|천만|백만|십만|만|천)")
+
+
+def _won(text: str) -> set[str]:
+    """한글 단위 금액을 숫자로 — 문진에 '2,000만 원'으로 적고 초안에 '20,000,000원'으로 쓴 것을 같은 금액으로 본다."""
+    out = set()
+    for m in _WON.finditer(text):
+        total = sum(float(n.replace(",", "")) * _UNIT[u] for n, u in _WON_PART.findall(m.group(1)))
+        if m.group(2):
+            total += int(m.group(2).replace(",", ""))
+        if total >= 10_000 and total == int(total):
+            out.add(str(int(total)))
+    return out
+
+
 def _numbers(text: str) -> set[str]:
-    return {d for d in (re.sub(r"\D", "", m) for m in _NUM.findall(text)) if len(d) >= 5}
+    return {d for d in (re.sub(r"\D", "", m) for m in _NUM.findall(text)) if len(d) >= 5} | _won(text)
 
 
 def candidates(exemplar: str) -> dict[str, str]:

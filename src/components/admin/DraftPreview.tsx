@@ -2,10 +2,11 @@
 
 /** 초안 미리보기 — A4 서면 모양으로 보여 주고, Word 받기·인쇄(PDF 저장)·서면 확정을 한 곳에서.
  * 줄 나누기 규칙은 backend/app/drafting/docx.py 와 같다(제목·소제목·'귀중' 줄은 가운데 굵게). 바꾸면 둘 다 바꿀 것.
- * [담당변호사 서명] 자리에는 담당 변호사가 등록한 서명 이미지를, 없으면 '(인)'을 그린다(Word 도 같다). */
+ * [담당변호사 서명] 자리에는 담당 변호사가 등록한 서명 이미지를, 없으면 '(인)'을 그린다(Word 도 같다).
+ * 아직 값이 없는 자리(blanks — 백엔드 fill.blanks)는 화면에선 번호 붙은 빈칸 + 위쪽 설명, 인쇄·Word 에선 그냥 빈칸. */
 
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, Printer, Upload, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleDashed, Download, Printer, Upload, X } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
 
 const HEADINGS = new Set([
@@ -35,8 +36,45 @@ export function layout(text: string, sections: string[]): { kind: Kind; text: st
 
 export const SIGN = '[담당변호사 서명]';
 
-/** 글로만 보여 줄 때(본문 보기) 서명 자리 표시 */
-export const signText = (text: string, hasSign: boolean) => text.split(SIGN).join(hasSign ? '(서명)' : '(인)');
+/** 아직 채워지지 않은 자리 — mark 는 본문에 있는 표시 글자 그대로 */
+export interface Blank { mark: string; label: string; why: string; auto: boolean }
+
+// 인쇄할 때 빈칸(Word 와 같은 전각 공백 6칸)
+const BLANK = '\u3000'.repeat(6);
+const reEsc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** 본문을 글·서명 자리·빈칸 조각으로 나눈다 */
+function pieces(text: string, blanks: Blank[]): ({ t: string } | { sign: true } | { blank: number })[] {
+  const marks = [SIGN, ...blanks.map((b) => b.mark)];
+  const re = new RegExp(`(${marks.map(reEsc).join('|')})`);
+  return text.split(re).filter(Boolean).map((p) => {
+    if (p === SIGN) return { sign: true as const };
+    const n = blanks.findIndex((b) => b.mark === p);
+    return n >= 0 ? { blank: n } : { t: p };
+  });
+}
+
+/** 본문 한 덩어리 — 서명 자리(그림·'(인)')와 번호 붙은 빈칸을 그린다. 본문 보기·미리보기가 같이 쓴다 */
+export function Rich({ text, blanks, sign }: { text: string; blanks: Blank[]; sign: React.ReactNode }) {
+  if (!text.includes('[')) return <>{text}</>;
+  return <>{pieces(text, blanks).map((p, i) => ('t' in p ? <span key={i}>{p.t}</span>
+    : 'sign' in p ? <span key={i}>{sign}</span>
+    : <span key={i} className={`blank-slot${blanks[p.blank].auto ? ' is-auto' : ''}`} title={`${blanks[p.blank].label} — ${blanks[p.blank].why}`}><sup>{p.blank + 1}</sup></span>))}</>;
+}
+
+/** 비어 있는 곳 목록 — 번호는 본문의 빈칸 번호와 같다 */
+export function BlankList({ blanks }: { blanks: Blank[] }) {
+  if (blanks.length === 0) return null;
+  return (
+    <div className="blank-list">
+      <b><CircleDashed size={15} style={{ verticalAlign: -3 }} /> 비어 있는 곳 {blanks.length}개</b>
+      <span className="sub"> — 서면(Word·인쇄·서면 확정)에는 빈칸으로 나갑니다.</span>
+      <ol>{blanks.map((b, i) => (
+        <li key={b.mark} value={i + 1}><span className={`blank-tag${b.auto ? ' is-auto' : ''}`}>{b.auto ? '자동' : '직접'}</span> <b>{b.label}</b> <span className="sub">{b.why}</span></li>
+      ))}</ol>
+    </div>
+  );
+}
 
 export const docxUrl = (caseId: number, version: number) => `${API_BASE}/api/v1/admin/cases/${caseId}/drafts/${version}/docx`;
 
@@ -44,24 +82,17 @@ const PRINT_CSS = `@page{size:A4;margin:45mm 20mm 30mm}body{margin:0;font-family
 p{margin:0;white-space:pre-wrap;text-align:justify;word-break:keep-all;overflow-wrap:anywhere}.title{text-align:center;font-weight:700;font-size:18pt;letter-spacing:.3em;margin-bottom:18pt}
 .heading{text-align:center;font-weight:700;font-size:13pt;letter-spacing:.15em;margin:12pt 0 6pt}.court{text-align:center;font-weight:700;font-size:14pt;margin-top:12pt}img.sign{height:1.4cm;max-width:5cm;vertical-align:middle;object-fit:contain}`;
 
-function paperHtml(rows: { kind: Kind; text: string }[], signSrc: string | null) {
+function paperHtml(rows: { kind: Kind; text: string }[], signSrc: string | null, blanks: Blank[]) {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const sign = signSrc ? `<img class="sign" src="${esc(signSrc)}" alt="서명">` : '(인)';
-  return rows.map((r) => (r.kind === 'blank' ? '<p>&nbsp;</p>' : `<p class="${r.kind}">${r.text.split(SIGN).map(esc).join(sign)}</p>`)).join('');
+  const line = (t: string) => pieces(t, blanks).map((p) => ('t' in p ? esc(p.t) : 'sign' in p ? sign : BLANK)).join('');
+  return rows.map((r) => (r.kind === 'blank' ? '<p>&nbsp;</p>' : `<p class="${r.kind}">${line(r.text)}</p>`)).join('');
 }
 
-function Line({ text, signSrc }: { text: string; signSrc: string | null }) {
-  if (!text.includes(SIGN)) return <>{text}</>;
-  const parts = text.split(SIGN);
-  return <>{parts.map((p, i) => (
-    <span key={i}>{i > 0 && (signSrc ? <img className="dp-sign" src={signSrc} alt="담당 변호사 서명" /> : '(인)')}{p}</span>
-  ))}</>;
-}
-
-export default function DraftPreview({ caseId, version, title, content, sections, leaks, canAdopt, adoptedFileId, signatureUrl, onAdopt, onUploadEdited, onSubmitReview, onClose }: {
-  caseId: number; version: number; title: string; content: string; sections: string[]; leaks: number;
+export default function DraftPreview({ caseId, version, title, content, sections, leaks, blanks, canAdopt, adoptedFileId, signatureUrl, onAdopt, onUploadEdited, onSubmitReview, onClose }: {
+  caseId: number; version: number; title: string; content: string; sections: string[]; leaks: number; blanks: Blank[];
   canAdopt: boolean; adoptedFileId: number | null; signatureUrl: string | null;
-  onAdopt: (ack: boolean) => Promise<void>; onUploadEdited: (f: File) => Promise<void>; onSubmitReview: () => Promise<void>; onClose: () => void;
+  onAdopt: (ack: { ack_leaks: boolean; ack_blanks: boolean }) => Promise<void>; onUploadEdited: (f: File) => Promise<void>; onSubmitReview: () => Promise<void>; onClose: () => void;
 }) {
   const rows = layout(content, sections);
   const signSrc = signatureUrl ? `${API_BASE}${signatureUrl}` : null;
@@ -69,6 +100,8 @@ export default function DraftPreview({ caseId, version, title, content, sections
   const [uploaded, setUploaded] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ack, setAck] = useState(false);
+  const [ackBlanks, setAckBlanks] = useState(false);
+  const sign = signSrc ? <img className="dp-sign" src={signSrc} alt="담당 변호사 서명" /> : '(인)';
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -82,7 +115,7 @@ export default function DraftPreview({ caseId, version, title, content, sections
   function print() {
     const w = window.open('', '_blank', 'width=900,height=1100');
     if (!w) { setErr('새 창이 막혔습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
-    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${title} v${version}</title><style>${PRINT_CSS}</style></head><body>${paperHtml(rows, signSrc ? new URL(signSrc, location.href).href : null)}</body></html>`);
+    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${title} v${version}</title><style>${PRINT_CSS}</style></head><body>${paperHtml(rows, signSrc ? new URL(signSrc, location.href).href : null, blanks)}</body></html>`);
     w.document.close();
     w.focus();
     setTimeout(() => w.print(), signSrc ? 700 : 300);  // 서명 그림을 불러올 시간
@@ -105,8 +138,9 @@ export default function DraftPreview({ caseId, version, title, content, sections
           </div>
         </header>
         <div className="dp-scroll">
+          {blanks.length > 0 && <div className="dp-blanks"><BlankList blanks={blanks} /></div>}
           <article className="dp-paper">
-            {rows.map((r, i) => (r.kind === 'blank' ? <p key={i} className="blank" aria-hidden>&nbsp;</p> : <p key={i} className={r.kind}><Line text={r.text} signSrc={signSrc} /></p>))}
+            {rows.map((r, i) => (r.kind === 'blank' ? <p key={i} className="blank" aria-hidden>&nbsp;</p> : <p key={i} className={r.kind}><Rich text={r.text} blanks={blanks} sign={sign} /></p>))}
           </article>
         </div>
         <footer className="dp-foot">
@@ -126,9 +160,15 @@ export default function DraftPreview({ caseId, version, title, content, sections
                   <span><AlertTriangle size={14} style={{ verticalAlign: -2 }} /> 예시 서면에서 섞여 든 것 같은 낱말 {leaks}개를 확인했고, 다른 의뢰인의 정보가 아닙니다</span>
                 </label>
               )}
+              {blanks.length > 0 && (
+                <label className="consent dp-ack">
+                  <input type="checkbox" checked={ackBlanks} onChange={(e) => setAckBlanks(e.target.checked)} />
+                  <span><CircleDashed size={14} style={{ verticalAlign: -2 }} /> 비어 있는 곳 {blanks.length}개를 확인했고, 빈칸인 채로 확정합니다</span>
+                </label>
+              )}
               <span className="sub">Word로 받아 직접 고쳤다면 고친 파일을 올려 확정하세요.</span>
               <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={15} /> 고친 파일 올려 확정</button>
-              <button type="button" className="btn btn-primary" disabled={busy || (leaks > 0 && !ack)} onClick={() => wrap(() => onAdopt(ack))}>이 버전으로 서면 확정</button>
+              <button type="button" className="btn btn-primary" disabled={busy || (leaks > 0 && !ack) || (blanks.length > 0 && !ackBlanks)} onClick={() => wrap(() => onAdopt({ ack_leaks: ack, ack_blanks: ackBlanks }))}>이 버전으로 서면 확정</button>
             </div>
           ) : (
             <p className="sub" style={{ margin: 0 }}>서면 확정은 수임을 확정한 뒤(서면 준비 단계)에 할 수 있습니다. 지금은 Word로 받거나 인쇄해 볼 수 있습니다.</p>

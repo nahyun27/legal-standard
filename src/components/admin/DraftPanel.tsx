@@ -7,14 +7,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, Download, Eye, GitCompare, Pencil, Sparkles, Upload } from 'lucide-react';
-import DraftPreview, { docxUrl, signText } from '@/components/admin/DraftPreview';
+import DraftPreview, { BlankList, docxUrl, Rich, type Blank } from '@/components/admin/DraftPreview';
 import { lineDiff } from '@/components/admin/diff';
 import { api, fmtDate, upload } from '@/lib/api';
 
 export interface Draft {
   id: number; version: number; content: string; source: 'ai' | 'human'; status: 'generating' | 'ready' | 'failed';
   error: string | null; model: string | null; extra_prompt: string | null; base_version: number | null;
-  exemplar_ids: number[]; flagged_citations: { kind: string; ref: string }[]; leaks?: { kind: string; text: string }[];
+  exemplar_ids: number[]; flagged_citations: { kind: string; ref: string }[]; leaks?: { kind: string; text: string }[]; blanks?: Blank[];
   input_tokens: number | null; output_tokens: number | null; latency_ms: number | null;
   created_by_name: string | null; created_at: string;
 }
@@ -119,9 +119,9 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
     }
   }
 
-  async function adopt(ack: boolean) {
+  async function adopt(ack: { ack_leaks: boolean; ack_blanks: boolean }) {
     if (!current) return;
-    await api(`/admin/cases/${caseId}/drafts/${current.version}/adopt`, { method: 'POST', body: JSON.stringify({ ack_leaks: ack }) });
+    await api(`/admin/cases/${caseId}/drafts/${current.version}/adopt`, { method: 'POST', body: JSON.stringify(ack) });
     await load();
     onChange?.();
   }
@@ -246,6 +246,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                     <ul style={{ margin: '6px 0 0 18px' }}>{current.leaks!.map((l) => <li key={l.text}>{l.text} <small className="sub">({l.kind})</small></li>)}</ul>
                   </div>
                 )}
+                {current.status === 'ready' && !showDiff && <BlankList blanks={current.blanks ?? []} />}
                 {current.status === 'generating' && <p className="sub"><span className="spinner inline" /> 초안을 만드는 중입니다. 1~2분 걸릴 수 있습니다.</p>}
                 {current.status === 'failed' && <p className="form-error">{current.error ?? '생성에 실패했습니다.'}</p>}
                 {current.status === 'ready' && (showDiff ? (
@@ -254,7 +255,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
                       {diff.map((l, i) => <span key={i} className={`d-${l.type}`}>{l.type === 'add' ? '+ ' : l.type === 'del' ? '- ' : '  '}{l.text}{'\n'}</span>)}
                     </pre>
                   ) : <p className="sub">본문이 너무 길어 비교를 생략했습니다.</p>
-                ) : <pre className="draft-text">{signText(current.content, !!data.signature_url)}</pre>)}
+                ) : <pre className="draft-text"><Rich text={current.content} blanks={current.blanks ?? []} sign={data.signature_url ? '(서명)' : '(인)'} /></pre>)}
               </>
             ) : null}
           </div>
@@ -263,7 +264,7 @@ export default function DraftPanel({ caseId, onChange }: { caseId: number; onCha
       {data.items.length === 0 && !editing && <p className="sub" style={{ marginTop: 8 }}>아직 초안이 없습니다.</p>}
       {preview && current?.status === 'ready' && (
         <DraftPreview caseId={caseId} version={current.version} title={data.template.title} content={current.content} sections={data.template.sections}
-          leaks={current.leaks?.length ?? 0} canAdopt={data.can_adopt} adoptedFileId={data.adopted[String(current.version)] ?? null}
+          leaks={current.leaks?.length ?? 0} blanks={current.blanks ?? []} canAdopt={data.can_adopt} adoptedFileId={data.adopted[String(current.version)] ?? null}
           signatureUrl={data.signature_url} onAdopt={adopt} onUploadEdited={uploadEdited} onSubmitReview={submitReview} onClose={() => setPreview(false)} />
       )}
       {data.items.length === 0 && editing && (

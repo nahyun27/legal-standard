@@ -986,6 +986,20 @@ a.card:hover { border-color: var(--gray-300); box-shadow: var(--glass-shadow-hov
 .sign-preview { height: 64px; max-width: 220px; object-fit: contain; padding: 6px 10px; border: 1px dashed var(--line, #d7dbe3); border-radius: 8px;
   background: repeating-conic-gradient(#f3f4f6 0 25%, #fff 0 50%) 0 0 / 14px 14px; }
 .dp-ack { flex-basis: 100%; margin: 0; color: var(--warn); font-size: var(--fs-sm); }
+/* 비어 있는 곳 — 본문엔 번호 붙은 빈칸, 위엔 무엇이·왜 비었는지(서면에는 그냥 빈칸으로 나간다) */
+.blank-slot { display: inline-block; min-width: 4.5em; height: 1.15em; vertical-align: -.2em; margin: 0 2px; border-bottom: 1.5px dashed #d97706;
+  background: #fff7e6; border-radius: 3px 3px 0 0; position: relative; cursor: help; text-align: right; }
+.blank-slot.is-auto { border-bottom-color: #64748b; background: #f1f5f9; }
+.blank-slot sup { position: absolute; top: -.75em; right: -.35em; min-width: 1.35em; height: 1.35em; padding: 0 3px; border-radius: 999px; background: #d97706; color: #fff;
+  font: 700 10px/1.35em var(--font-sans, system-ui), sans-serif; text-align: center; }
+.blank-slot.is-auto sup { background: #64748b; }
+.blank-list { background: #fffbf2; border: 1px solid #f5deb0; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; font-size: var(--fs-sm); }
+.blank-list ol { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 4px; }
+.blank-list li::marker { font-weight: 700; color: var(--gray-500); }
+.blank-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: #d97706; color: #fff; vertical-align: 1px; }
+.blank-tag.is-auto { background: #64748b; }
+.dp-blanks { width: min(794px, 100%); margin: 0 auto 14px; }
+.dp-blanks .blank-list { margin: 0; background: #fff; }
 .dp-done { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; font-size: var(--fs-sm); }
 .dp-done .btn { margin-left: auto; }
 @media (max-width: 700px) {

@@ -33,9 +33,12 @@ DRAFTABLE = (CaseStatus.REVIEWING, CaseStatus.IN_PROGRESS, CaseStatus.LAWYER_REV
 
 
 def draft_dict(d: DocumentDraft, names: dict[int, str], leak: list[dict] | None = None, c=None, lawyer=None) -> dict:
-    """content 는 시스템 표시([담당변호사]·[작성일] 등)를 지금 값으로 채워서 준다(fill.py). [담당변호사 서명]은 그대로."""
+    """content 는 시스템 표시([담당변호사]·[작성일] 등)를 지금 값으로 채워서 준다(fill.py). [담당변호사 서명]은 그대로.
+    아직 값이 없는 표시와 [확인 필요: …]는 본문에 남기고 blanks 로 '무엇이·왜 비었는지'를 함께 준다(화면은 빈칸 + 설명)."""
+    content = fill.fill(d.content, c, lawyer) if c is not None else d.content
     return {
-        "id": d.id, "version": d.version, "content": fill.fill(d.content, c, lawyer) if c is not None else d.content, "source": d.source, "status": d.status, "error": d.error,
+        "id": d.id, "version": d.version, "content": content, "source": d.source, "status": d.status, "error": d.error,
+        "blanks": fill.blanks(content, c, lawyer) if d.status == "ready" else [],
         "model": d.model, "extra_prompt": d.extra_prompt, "base_version": d.base_version, "exemplar_ids": d.exemplar_ids,
         "flagged_citations": d.flagged_citations, "input_tokens": d.input_tokens, "output_tokens": d.output_tokens,
         "latency_ms": d.latency_ms, "created_by_name": names.get(d.created_by or 0) or ("자동 생성(결제 완료)" if d.source == "ai" and not d.created_by else None), "created_at": d.created_at,
@@ -126,7 +129,8 @@ def _docx(db: Session, c, d: DocumentDraft, tpl) -> bytes:
             sign = storage.open_path(lawyer.signature_file).read_bytes()
         except HTTPException:
             sign = None  # 파일이 사라졌으면 '(인)'으로
-    return docx.build(fill.fill(d.content, c, lawyer), [s.title for s in tpl.sections], sign)
+    # 아직 비어 있는 곳은 표시 글자 대신 빈칸으로 — 서면에 '[확인 필요 …]'가 찍혀 나가지 않게
+    return docx.build(fill.blank_out(fill.fill(d.content, c, lawyer)), [s.title for s in tpl.sections], sign)
 
 
 @router.get("/cases/{case_id}/drafts/{version}/docx")
@@ -147,6 +151,8 @@ def download_docx(case_id: int, version: int, request: Request, staff: User = De
 class AdoptIn(BaseModel):
     # 예시 서면에서 섞여 든 것 같은 낱말이 남아 있으면, 확인했다는 표시가 있어야 확정한다
     ack_leaks: bool = False
+    # 빈칸(담당 변호사·생년월일 등 아직 정해지지 않은 값, [확인 필요] 자리)이 남아 있어도 확인했다는 표시가 있어야 확정한다
+    ack_blanks: bool = False
 
 
 @router.post("/cases/{case_id}/drafts/{version}/adopt")
@@ -159,6 +165,10 @@ def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, 
     found = _leaks(db, c, list(rows)).get(d.id) or []  # 화면과 같은 기준(이 사건에서 참고한 예시 서면 전체)
     if found and not payload.ack_leaks:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=f"예시 서면에서 섞여 든 것 같은 낱말 {len(found)}개가 남아 있습니다. 확인한 뒤 다시 눌러 주세요.")
+    lawyer = fill.lawyer_of(db, c)
+    empty = fill.blanks(fill.fill(d.content, c, lawyer), c, lawyer)
+    if empty and not payload.ack_blanks:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=f"비어 있는 곳 {len(empty)}개가 남아 있습니다({', '.join(b['label'] for b in empty[:3])}{' 등' if len(empty) > 3 else ''}). 확인한 뒤 다시 눌러 주세요.")
     tpl = template_for(c.service_slug)
     data = _docx(db, c, d, tpl)
     stored = storage.save_bytes(data, ".docx")
@@ -170,7 +180,7 @@ def adopt_draft(case_id: int, version: int, payload: AdoptIn, request: Request, 
     record(db, "file.upload", actor_id=staff.id, target_type="case", target_id=c.id,
            detail={"file_id": f.id, "kind": "document", "filename": f.filename, "sha256": f.sha256, "from_draft": version}, request=request)
     record(db, "draft.adopt", actor_id=staff.id, target_type="case", target_id=c.id,
-           detail={"version": version, "file_id": f.id, "leaks_acknowledged": len(found)}, request=request)
+           detail={"version": version, "file_id": f.id, "leaks_acknowledged": len(found), "blanks_acknowledged": len(empty)}, request=request)
     db.commit()
     return {"file_id": f.id, "filename": f.filename}
 

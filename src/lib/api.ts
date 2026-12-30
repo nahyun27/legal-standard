@@ -15,6 +15,15 @@ export class ApiError extends Error {
   }
 }
 
+/** 관리자 2단계 인증이 만료됐을 때(12시간) 관리자 화면 틀(AdminShell)이 다시 인증 화면을 띄우게 알린다 */
+export const MFA_EXPIRED_EVENT = 'admin-mfa-expired';
+
+async function fail(res: Response): Promise<never> {
+  const msg = await errorMessage(res);
+  if (res.status === 403 && msg.startsWith('MFA_') && typeof window !== 'undefined') window.dispatchEvent(new Event(MFA_EXPIRED_EVENT));
+  throw new ApiError(res.status, msg);
+}
+
 async function errorMessage(res: Response): Promise<string> {
   try {
     const body = await res.json();
@@ -35,7 +44,7 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
     const r = await fetch(`${V1}/auth/refresh`, { method: 'POST', credentials: 'include' });
     if (r.ok) return api<T>(path, init, false);
   }
-  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  if (!res.ok) await fail(res);
   return res.json() as Promise<T>;
 }
 
@@ -80,7 +89,7 @@ export async function upload<T>(path: string, file: File, fields: Record<string,
   body.append('file', file);
   for (const [k, v] of Object.entries(fields)) body.append(k, v);
   const res = await fetch(`${V1}${path}`, { method: 'POST', credentials: 'include', body });
-  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  if (!res.ok) await fail(res);
   return res.json() as Promise<T>;
 }
 

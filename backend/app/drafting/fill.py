@@ -3,7 +3,9 @@
 AI 는 사건마다 나중에 정해지거나 바뀌는 값(담당 변호사, 작성일, 수임약정 때 받는 의뢰인 생년월일)을
 지어내지 않고 아래 표시를 그대로 쓴다. 화면·Word·서면 확정 때 이 모듈이 그 순간의 값으로 바꾸므로,
 수임 확정으로 담당 변호사가 정해지면 다시 생성하지 않아도 초안에 이름이 들어간다.
-값이 아직 없으면 표시를 그대로 둔다(무엇이 비었는지 보이게).
+값이 아직 없으면 표시를 그대로 둔다. 서면(Word·인쇄·서면 확정)에서는 blank_out 으로 빈칸이 되고,
+관리자 화면은 blanks() 로 '무엇이 비었고 언제 채워지는지'를 따로 보여 준다.
+AI 가 문진만으로 정하지 못한 곳에 남기는 [확인 필요: …] 표시도 같은 방식(빈칸 + 설명)으로 다룬다.
 
 [담당변호사 서명] 은 여기서 바꾸지 않는다 — 글자가 아니라 그림이라서 Word(docx.py)와 미리보기가 각자 그린다.
 """
@@ -22,6 +24,11 @@ CLIENT_BIRTH = "[의뢰인 생년월일]"
 FIRM_INFO = "[법무법인 정보]"
 
 TOKENS = (LAWYER_EMAIL, SIGN, LAWYER, DATE, CLIENT_BIRTH, FIRM_INFO)
+
+# AI 가 남기는 '[확인 필요]', '[확인 필요: 관할법원 — …]', '[근거 법령 확인 필요]'
+CHECK_RE = re.compile(r"\[([^\[\]\n]*확인\s*필요[^\[\]\n]*)\]")
+# 서면에 남길 빈칸(전각 공백 — Word·인쇄에서 사라지지 않는다)
+BLANK = "\u3000" * 6
 
 
 def today() -> str:
@@ -72,6 +79,49 @@ def fill(text: str, c, lawyer) -> str:
         if value:
             text = text.replace(token, value)
     return text
+
+
+def _check_label(inner: str) -> str:
+    """'확인 필요: 관할법원 — …' → '관할법원 — …'. 콜론이 없으면 표시 글자 그대로."""
+    parts = re.split(r"[:：]", inner, maxsplit=1)
+    return (parts[1].strip() if len(parts) == 2 else "") or inner.strip()
+
+
+def blanks(text: str, c, lawyer) -> list[dict]:
+    """fill 뒤에도 남은 빈칸 — mark(본문에 있는 그대로의 표시), label(무엇), why(언제·어떻게 채워지는지), auto(저절로 채워지는지)."""
+    if not text or "[" not in text:
+        return []
+    why = {
+        LAWYER: "수임을 확정하면 담당 변호사 이름이 자동으로 들어갑니다." if lawyer is None
+        else "담당 변호사 계정에 이름이 없습니다.",
+        LAWYER_EMAIL: "수임을 확정하면 담당 변호사 이메일이 자동으로 들어갑니다." if lawyer is None
+        else "담당 변호사 계정에 등록된 이메일이 없습니다. 계정에 이메일이 등록되면 자동으로 들어갑니다.",
+        CLIENT_BIRTH: "의뢰인이 수임약정에 서명할 때 적는 생년월일(회사는 사업자등록번호)이 자동으로 들어갑니다.",
+        DATE: "작성일이 자동으로 들어갑니다.",
+        FIRM_INFO: "법인 주소·연락처가 자동으로 들어갑니다.",
+    }
+    out: list[dict] = []
+    for token in (LAWYER, LAWYER_EMAIL, CLIENT_BIRTH, DATE, FIRM_INFO):
+        if token in text:
+            out.append({"mark": token, "label": token[1:-1], "why": why[token], "auto": True})
+    seen: set[str] = set()
+    for m in CHECK_RE.finditer(text):
+        if m.group(0) in seen:
+            continue
+        seen.add(m.group(0))
+        label = _check_label(m.group(1))
+        out.append({"mark": m.group(0), "label": "확인 필요" if label.replace(" ", "") == "확인필요" else label,
+                    "why": "문진·자료만으로는 정하지 못한 곳입니다. 확인해서 직접 채워 주세요.", "auto": False})
+    return out
+
+
+def blank_out(text: str) -> str:
+    """서면에 나가는 글에서 아직 비어 있는 표시를 빈칸으로. [담당변호사 서명]은 그림 자리라 그대로 둔다."""
+    if not text or "[" not in text:
+        return text
+    for token in (LAWYER_EMAIL, LAWYER, DATE, CLIENT_BIRTH, FIRM_INFO):
+        text = text.replace(token, BLANK)
+    return CHECK_RE.sub(BLANK, text)
 
 
 def lawyer_of(db, c):

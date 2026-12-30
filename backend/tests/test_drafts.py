@@ -343,7 +343,7 @@ def test_lawyer_signature_goes_into_docx(client, db, fake_llm):
     assert "rIdSign" in z.read("word/_rels/document.xml.rels").decode()
 
     # 서면 확정 파일에도 들어간다
-    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={})
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={"ack_blanks": True})  # 이메일·생년월일이 아직 비어 있음
     assert r.status_code == 200, r.text
 
     assert client.delete("/api/v1/admin/me/signature").status_code == 200
@@ -360,3 +360,43 @@ def test_prompt_tells_ai_to_write_tokens():
     system, msgs = prompt.build(c, template_for("payment-order"), [], None, None)
     assert "[담당변호사 서명]" in system and "[담당변호사]" in msgs[0]["text"] and "[작성일]" in msgs[0]["text"]
     assert "[확인 필요]" not in template_for("payment-order").instructions.split("담당변호사")[1][:20]
+
+
+def test_blanks_explained_on_screen_and_left_empty_in_word(client, db, fake_llm):
+    """아직 값이 없는 표시·[확인 필요: …]는 화면에 '무엇이·왜' 설명으로, Word·서면 확정에는 빈칸으로."""
+    import io
+    import zipfile
+
+    from app.drafting import fill
+
+    customer = make_user(client, db, "고객")
+    c = make_case(db, customer)
+    make_user(client, db, "가상변호", lawyer=True)
+    body = TOKEN_DRAFT + "\n\n[확인 필요: 관할법원 — 채무자 주소지 기준] 귀중\n[근거 법령 확인 필요]"
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts", json={"content": body}).status_code == 200
+    item = drafts(client, c.id)["items"][0]
+    labels = {b["label"]: b for b in item["blanks"]}
+    assert labels["의뢰인 생년월일"]["auto"] is True and "수임약정" in labels["의뢰인 생년월일"]["why"]
+    assert labels["담당변호사"]["auto"] is True and "수임을 확정" in labels["담당변호사"]["why"]
+    assert labels["관할법원 — 채무자 주소지 기준"]["auto"] is False
+    assert "근거 법령 확인 필요" in labels
+    assert "작성일" not in labels  # 작성일은 늘 채워진다
+    assert "[확인 필요: 관할법원 — 채무자 주소지 기준]" in item["content"]  # 화면은 표시 자리를 알아야 빈칸을 그린다
+
+    xml = zipfile.ZipFile(io.BytesIO(client.get(f"/api/v1/admin/cases/{c.id}/drafts/1/docx").content)).read("word/document.xml").decode()
+    assert "확인 필요" not in xml and "[의뢰인 생년월일]" not in xml and "[담당변호사]" not in xml
+    assert fill.BLANK in xml
+
+    r = client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={})
+    assert r.status_code == 409 and "비어 있는 곳" in r.json()["detail"]
+    assert client.post(f"/api/v1/admin/cases/{c.id}/drafts/1/adopt", json={"ack_blanks": True}).status_code == 200
+
+
+def test_leak_check_reads_korean_won_units():
+    """문진에 '2,000만 원'으로 적은 금액을 초안이 '20,000,000원'으로 써도 예시 서면 낱말로 잡지 않는다."""
+    from app.drafting import leaks
+
+    known = "2026. 1. 15. 2,000만 원 계좌이체, 2026. 1. 20. 1,000만 원, 7월에 500만 원만 갚음. 보증금 1억 5천만원"
+    draft = "20,000,000원, 10,000,000원, 5,000,000원, 150,000,000원, 7,000,000원"
+    exemplar = "대여 20,000,000원, 10,000,000원, 5,000,000원, 150,000,000원, 7,000,000원"
+    assert leaks.find(draft, [exemplar], known) == [{"kind": "숫자", "text": "7,000,000"}]
