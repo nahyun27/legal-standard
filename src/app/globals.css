@@ -832,6 +832,7 @@ a.card:hover .card-more { color: var(--tag); gap: 6px; }
 .price-tier h3 { margin-bottom: 12px; }
 .price-tier h3 .sub { font-weight: 500; margin-left: 8px; }
 .price-tier:last-child { padding-bottom: 24px; }
+.price-table-toggle > .note { margin: 18px 24px 0; padding-bottom: 24px; }
 .price-table td.num { color: var(--ink); }
 
 /* ── 상품 상세 ───────────────────────────────────── */
